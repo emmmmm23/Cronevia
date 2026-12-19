@@ -7,6 +7,7 @@ import { testTrackers } from './test-trackers-database.mjs'
 import { testAccountSecurity } from './test-account-security-database.mjs'
 import { testProfileAvatars } from './test-profile-avatars-database.mjs'
 import { testTrackerGrid } from './test-tracker-grid-database.mjs'
+import { testPlannerNotes } from './test-planner-notes-database.mjs'
 
 async function main() {
 // Real PostgreSQL running locally in WASM; auth/storage platform schemas are test fixtures.
@@ -311,6 +312,7 @@ await rejected('SELECT * FROM journal_entries')
 await rejected('SELECT * FROM get_user_statistics()')
 await testProfileAvatars(db,asUser,alice,bob,admin)
 await testTrackerGrid(db,asUser,alice,bob)
+await testPlannerNotes(db,asUser,alice,bob,admin)
 await testAccountSecurity(db,asUser,alice,bob,admin)
 await testSharedJournals(db,asUser)
 await testPasswordRecovery(db,asUser,alice,admin)

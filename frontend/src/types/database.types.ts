@@ -1,11 +1,15 @@
 // Schema types for the checked-in migrations. Regenerate from Supabase after deployment.
 import type { CreativeTracker, TrackerLog, TrackerBoard } from './trackers'
 import type { AvatarAppearance } from './avatar'
+import type { PlannerWeek, NotebookNote, TripExpense } from './planner-notes'
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 export type Database = { public: { Tables: {
 creative_trackers: { Row: { [K in keyof CreativeTracker]: CreativeTracker[K] }; Insert: never; Update: never; Relationships: [] }
 tracker_logs: { Row: { [K in keyof TrackerLog]: TrackerLog[K] }; Insert: never; Update: never; Relationships: [] }
 tracker_boards: { Row: { [K in keyof TrackerBoard]: TrackerBoard[K] }; Insert: never; Update: never; Relationships: [] }
+planner_weeks: { Row: { [K in keyof PlannerWeek]: PlannerWeek[K] }; Insert: Omit<PlannerWeek,'created_at'|'updated_at'|'user_id'> & {user_id?:string}; Update: Partial<Omit<PlannerWeek,'user_id'>>; Relationships: [] }
+notebook_notes: { Row: { [K in keyof NotebookNote]: NotebookNote[K] }; Insert: Omit<NotebookNote,'created_at'|'updated_at'|'user_id'> & {user_id?:string}; Update: Partial<Omit<NotebookNote,'id'|'user_id'|'created_at'|'updated_at'>>; Relationships: [] }
+trip_expenses: { Row: { [K in keyof TripExpense]: TripExpense[K] }; Insert: Omit<TripExpense,'created_at'|'updated_at'|'user_id'> & {user_id?:string}; Update: Partial<Omit<TripExpense,'id'|'user_id'|'trip_id'|'created_at'|'updated_at'>>; Relationships: [] }
 profiles: {
 Row: {
   id: string
@@ -1030,6 +1034,7 @@ Update: {
 Relationships: []
 }
 }; Views: { [_ in never]: never }; Functions: {
+planner_notes_schema_version: {Args:Record<string,never>;Returns:string}
 save_profile_avatar: {Args:{expected_revision:number;appearance:Json;photo_path:string|null;source_path:string|null;remove_photo:boolean};Returns:Json}
 save_tracker_grid_day: {Args:{target_tracker:string;entry_date:string;expected_rows:Json;new_entries:Json};Returns:Json}
 avatar_schema_version: {Args:Record<string,never>;Returns:number}

@@ -1,51 +1,18 @@
 <template>
   <div class="min-h-screen bg-[#f5ebdd]">
     <div v-if="journalEditor" class="journal-brand"><RouterLink to="/journal" aria-label="Cronevia journal">Cronevia<span aria-hidden="true">.</span></RouterLink><span>Your days, kept close.</span></div>
-    <!-- Header navigation -->
-    <header v-if="!journalEditor" role="banner" class="sticky top-0 z-40 bg-[#fdfaf5] border-b border-[#e5d4bb] shadow-sm">
+    <!-- Header navigation: a letterhead band with a double rule. -->
+    <header v-if="!journalEditor" role="banner" class="letterhead sticky top-0 z-40">
       <nav class="max-w-7xl mx-auto px-4 sm:px-6" aria-label="Main navigation">
-        <div class="flex items-center justify-between h-16">
-          
-          <!-- Logo -->
+        <div class="flex items-center justify-between h-16 gap-4">
           <div class="flex-shrink-0">
-            <RouterLink 
-              :to="{name:'home'}"
-              class="text-2xl font-bold text-[#7B0323] hover:opacity-80 transition-opacity"
-              style="font-family: 'Playfair Display', Georgia, serif;"
-            >
-              Cronevia
-            </RouterLink>
+            <RouterLink :to="{name:'home'}" class="letterhead-mark">Cronevia</RouterLink>
           </div>
 
           <!-- Desktop navigation -->
-          <div class="hidden xl:flex xl:items-center xl:space-x-2">
-            <RouterLink
-              v-for="link in mainNavLinks"
-              :key="link.path"
-              :to="link.path"
-              :class="[
-                'px-3 py-2 text-sm font-medium rounded transition-colors',
-                isActiveRoute(link.path)
-                  ? 'text-[#7B0323] border-b-2 border-[#7B0323]'
-                  : 'text-[#6b4423] hover:text-[#7B0323] hover:bg-[#f5ebdd]'
-              ]"
-            >
-              {{ link.label }}
-            </RouterLink>
-            
-            <!-- Admin link (if super admin) -->
-            <RouterLink
-              v-if="auth.isSuperAdmin"
-              to="/admin"
-              :class="[
-                'px-3 py-2 text-sm font-medium rounded transition-colors',
-                isActiveRoute('/admin')
-                  ? 'text-[#7B0323] border-b-2 border-[#7B0323]'
-                  : 'text-[#6b4423] hover:text-[#7B0323] hover:bg-[#f5ebdd]'
-              ]"
-            >
-              Admin
-            </RouterLink>
+          <div class="hidden xl:flex xl:items-center letterhead-links">
+            <RouterLink v-for="link in mainNavLinks" :key="link.path" :to="link.path" :aria-current="isActiveRoute(link.path) ? 'page' : undefined">{{ link.label }}</RouterLink>
+            <RouterLink v-if="auth.isSuperAdmin" to="/admin" :aria-current="isActiveRoute('/admin') ? 'page' : undefined">Admin</RouterLink>
           </div>
 
           <!-- Right side: Search icon + Profile -->
@@ -219,6 +186,8 @@ const profileDropdownRef = ref<HTMLElement | null>(null)
 // Navigation links
 const mainNavLinks = [
   { path: '/journal', label: 'Journal' },
+  { path: '/planner', label: 'Planner' },
+  { path: '/notes', label: 'Notes' },
   { path: '/trips', label: 'Trips' },
   { path: '/memories', label: 'Memories' },
   { path: '/trackers', label: 'Trackers' },
@@ -281,6 +250,16 @@ onClickOutside(profileDropdownRef, () => {
 </script>
 
 <style scoped>
+.letterhead{background:#fdfaf5;border-bottom:3px double #c3ab85;box-shadow:0 1px 0 #fdfaf5}
+.letterhead-mark{font:400 29px/1 'IM Fell English',Georgia,serif;color:#7b0323;letter-spacing:.01em;display:inline-flex;align-items:baseline;gap:2px}
+.letterhead-mark::after{content:'';width:6px;height:6px;border-radius:50%;background:#3f6b52;margin-left:3px}
+.letterhead-mark:hover{opacity:.85}
+.letterhead-links{gap:2px}
+.letterhead-links a{position:relative;padding:8px 10px;font:500 15px/1.2 'Crimson Text',Georgia,serif;color:#6b4423;border-radius:2px;transition:color .15s}
+.letterhead-links a:hover{color:#7b0323;background:#f5ebdd}
+.letterhead-links a[aria-current=page]{color:#7b0323}
+.letterhead-links a[aria-current=page]::after{content:'';position:absolute;left:10px;right:10px;bottom:2px;height:2px;background:#7b0323;clip-path:polygon(0 30%,100% 0,98% 100%,2% 80%)}
+.letterhead :is(a,button):focus-visible{outline:2px solid #7b0323;outline-offset:2px}
 .journal-brand{height:58px;padding:0 38px;display:flex;align-items:center;justify-content:space-between;background:#f7f4ec;border-bottom:1px solid #ded8cb}.journal-brand a{font:600 25px Georgia,serif;color:#74283c;letter-spacing:-1px}.journal-brand a span{color:#829073}.journal-brand>span{font:16px 'Caveat',cursive;color:#878773}@media(max-width:767px){.journal-brand{height:52px;padding:0 18px}.journal-brand a{font-size:22px}}
 @media(max-width:959px){.journal-brand{display:none}}
 </style>
