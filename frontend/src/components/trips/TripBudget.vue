@@ -12,6 +12,8 @@ const expenses = ref<TripExpense[]>([]), loading = ref(true), loadError = ref(''
 const currency = computed(() => (props.trip.currency || 'USD').trim().toUpperCase())
 const summary = computed(() => budgetSummary(props.trip.budget, expenses.value, props.items.map(i => i.cost)))
 const fmt = (c: number) => money(c, currency.value)
+// The gauge prints like a till would: twelve cells, filled as the budget is spent.
+const gaugeText = computed(() => { const n = Math.min(12, Math.round(summary.value.ratio * 12)); return `[${'█'.repeat(n)}${'·'.repeat(12 - n)}] ${Math.round(summary.value.ratio * 100)}%` })
 
 // Budget form
 const budgetText = ref(''), currencyText = ref(''), budgetOpen = ref(false), budgetBusy = ref(false), budgetError = ref('')
@@ -83,16 +85,27 @@ onMounted(load)
       <p v-if="budgetError" role="alert" class="ledger-notice">{{ budgetError }}</p>
     </form>
 
-    <div class="tallies">
-      <p><span>Budget</span><strong>{{ summary.budgetCents === null ? 'Not set' : fmt(summary.budgetCents) }}</strong></p>
-      <p><span>Spent</span><strong>{{ fmt(summary.spentCents) }}</strong></p>
-      <p :class="{ over: summary.over }"><span>{{ summary.over ? 'Over by' : 'Left' }}</span><strong>{{ summary.remainingCents === null ? '—' : fmt(Math.abs(summary.remainingCents)) }}</strong></p>
-      <p v-if="summary.plannedCents" class="planned"><span>Planned in the itinerary</span><strong>{{ fmt(summary.plannedCents) }}</strong></p>
+    <div class="counter">
+    <div class="receipt-wrap">
+      <div class="receipt">
+        <p class="shop" aria-hidden="true">Cronevia<br><small>travel ledger · no. {{ trip.id.slice(0, 6).toUpperCase() }}</small></p>
+        <p class="trip-name">{{ trip.title }}</p>
+        <ul v-if="summary.byCategory.length" class="lines" aria-label="Spending by category">
+          <li v-for="c in summary.byCategory" :key="c.id"><span>{{ c.label }}</span><i aria-hidden="true"></i><strong>{{ fmt(c.cents) }}</strong></li>
+        </ul>
+        <p v-else class="lines-empty">No items rung up yet.</p>
+        <div class="tallies">
+          <p><span>Budget</span><i aria-hidden="true"></i><strong>{{ summary.budgetCents === null ? 'Not set' : fmt(summary.budgetCents) }}</strong></p>
+          <p><span>Spent</span><i aria-hidden="true"></i><strong>{{ fmt(summary.spentCents) }}</strong></p>
+          <p class="bottom-line" :class="{ over: summary.over }"><span>{{ summary.over ? 'Over by' : 'Left' }}</span><i aria-hidden="true"></i><strong>{{ summary.remainingCents === null ? '—' : fmt(Math.abs(summary.remainingCents)) }}</strong></p>
+          <p v-if="summary.plannedCents" class="planned"><span>Planned in the itinerary</span><i aria-hidden="true"></i><strong>{{ fmt(summary.plannedCents) }}</strong></p>
+        </div>
+        <p v-if="summary.budgetCents" class="gauge" role="img" :aria-label="`${Math.round(summary.ratio * 100)} percent of the budget spent`"><span aria-hidden="true">{{ gaugeText }}</span></p>
+        <p class="thanks" aria-hidden="true">Keep this slip<br>for your records</p>
+        <span class="barcode" aria-hidden="true"></span>
+        <span v-if="summary.over" class="stamp" aria-hidden="true">Over<br>budget</span>
+      </div>
     </div>
-    <div v-if="summary.budgetCents" class="gauge" role="img" :aria-label="`${Math.round(summary.ratio * 100)} percent of the budget spent`"><span :style="{ width: summary.ratio * 100 + '%' }" :class="{ over: summary.over }"></span></div>
-    <ul v-if="summary.byCategory.length" class="split" aria-label="Spending by category">
-      <li v-for="c in summary.byCategory" :key="c.id"><span aria-hidden="true">{{ c.mark }}</span> {{ c.label }} <strong>{{ fmt(c.cents) }}</strong></li>
-    </ul>
 
     <div class="sheet">
       <form class="entry" :aria-label="editingId ? 'Edit expense' : 'Add an expense'" @submit.prevent="submit">
@@ -123,6 +136,7 @@ onMounted(load)
       </table>
       <p v-if="listError" role="alert" class="ledger-notice">{{ listError }}</p>
     </div>
+    </div>
   </section>
 </template>
 
@@ -137,16 +151,32 @@ onMounted(load)
 .budget-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;padding:14px;margin-bottom:16px;background:#f5ebdd;border:1px dashed #c3ab85}
 label{display:grid;gap:4px;font:15px 'Crimson Text',Georgia,serif;color:#493020}
 input,select{width:100%;min-width:0;min-height:44px;border:1px solid #c3ab85;background:#fffdf3;padding:8px 10px;font:16px 'Crimson Text',Georgia,serif;color:#1f2a44;border-radius:2px}
-.tallies{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 12px}
-.tallies p{margin:0;padding:10px 12px;border-top:2px solid #3f6b52;background:#eef2e6}
-.tallies span{display:block;font:italic 14px 'Crimson Text',Georgia,serif;color:#3f6b52}
-.tallies strong{font:600 25px/1.3 'Crimson Text',Georgia,serif;font-variant-numeric:lining-nums tabular-nums;color:#1f2a44}
-.tallies .over{border-top-color:#7b0323;background:#f7e1dc}.tallies .over span,.tallies .over strong{color:#7b0323}
-.tallies .planned{border-top-style:dashed;background:transparent}
-.gauge{height:10px;border:1px solid #3f6b52;background:repeating-linear-gradient(90deg,transparent 0 9px,#3f6b5222 9px 10px);margin-bottom:14px}
-.gauge span{display:block;height:100%;background:#3f6b52}.gauge span.over{background:#7b0323}
-.split{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;padding:0;font:15px 'Crimson Text',Georgia,serif;color:#493020}
-.split strong{font-weight:600;margin-left:4px}
+/* The summary prints as a till receipt, torn off the roll. */
+.counter{display:grid;gap:24px;align-items:start}
+.receipt-wrap{filter:drop-shadow(0 3px 4px #3b291b33);max-width:340px;width:100%;justify-self:center;color-scheme:light}
+.receipt{position:relative;padding:22px 20px 34px;background:#fbf8f1;background-image:linear-gradient(90deg,#00000006,transparent 12%,transparent 88%,#00000006);font:14px/1.5 'Courier Prime','Courier New',monospace;color:#2b2b2b;--tear:10px;-webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--tear)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--tear)*2) var(--tear) repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - var(--tear)) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/calc(var(--tear)*2) var(--tear) repeat-x}
+.shop{margin:0;text-align:center;font:700 20px/1.1 'Courier Prime','Courier New',monospace;letter-spacing:.2em;text-transform:uppercase}
+.shop small{font:400 11px 'Courier Prime','Courier New',monospace;letter-spacing:.08em;text-transform:none}
+.trip-name{margin:12px 0 0;padding:8px 0;border-block:1px dashed #2b2b2b;text-align:center;font-weight:700;overflow-wrap:anywhere}
+.lines{list-style:none;margin:0;padding:10px 0;border-bottom:1px dashed #2b2b2b}
+.lines-empty{margin:0;padding:10px 0;border-bottom:1px dashed #2b2b2b;font-style:italic;color:#6b6b6b}
+.lines li,.tallies p{display:flex;align-items:baseline;gap:6px;margin:0}
+.lines i,.tallies i{flex:1;min-width:12px;border-bottom:1.5px dotted #2b2b2b88;transform:translateY(-4px)}
+.lines strong,.tallies strong{font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tallies{padding:10px 0;border-bottom:1px dashed #2b2b2b}
+.tallies span{text-transform:uppercase;letter-spacing:.04em}
+.tallies .bottom-line{margin-top:6px;padding-top:6px;border-top:1px solid #2b2b2b;font-size:17px;font-weight:700}
+.tallies .bottom-line strong{font-weight:700}
+.tallies .over{color:#9b1c1c}
+.tallies .planned{margin-top:6px;font-size:12px;color:#6b6b6b}
+.tallies .planned span{text-transform:none;letter-spacing:0}
+.gauge{margin:10px 0 0;text-align:center;font-size:13px;letter-spacing:.02em;white-space:nowrap}
+.thanks{margin:14px 0 8px;text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b6b6b}
+.barcode{display:block;height:34px;margin:0 18px;background:repeating-linear-gradient(90deg,#2b2b2b 0 2px,transparent 2px 4px,#2b2b2b 4px 5px,transparent 5px 8px,#2b2b2b 8px 11px,transparent 11px 12px,#2b2b2b 12px 13px,transparent 13px 16px)}
+.stamp{position:absolute;right:14px;bottom:52px;padding:6px 12px;border:3px double #b3261e;border-radius:4px;color:#b3261e;font:700 22px/1 'Courier Prime','Courier New',monospace;letter-spacing:.12em;text-transform:uppercase;text-align:center;transform:rotate(-14deg);opacity:.82;mix-blend-mode:multiply;mask:radial-gradient(circle at 30% 40%,#000 55%,#0008 70%,#000 85%);pointer-events:none;animation:thump .35s cubic-bezier(.3,1.6,.6,1) both}
+@keyframes thump{from{transform:rotate(-14deg) scale(1.7);opacity:0}to{transform:rotate(-14deg) scale(1);opacity:.82}}
+@media(prefers-reduced-motion:reduce){.stamp{animation:none}}
+@media(min-width:900px){.counter{grid-template-columns:300px minmax(0,1fr)}.receipt-wrap{transform:rotate(-1.2deg);margin-top:6px}}
 
 /* Green-ruled accounting paper. */
 .sheet{background:#f4f7ee;border:1px solid #b9c9b0;padding:16px;color-scheme:light}

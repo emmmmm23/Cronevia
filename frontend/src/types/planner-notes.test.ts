@@ -91,3 +91,13 @@ describe('trip budget', () => {
     expect(money(500, 'nope', 'en-US')).toBe('$5.00')
   })
 })
+
+import { moonPhase } from './planner-notes'
+describe('almanac moon', () => {
+  it('names known phases', () => {
+    expect(moonPhase(new Date(Date.UTC(2024, 0, 11, 12))).name).toBe('New moon')
+    expect(moonPhase(new Date(Date.UTC(2024, 0, 25, 18))).name).toBe('Full moon')
+    expect(moonPhase(new Date(Date.UTC(2024, 0, 18, 4))).name).toBe('First quarter')
+    expect(moonPhase(new Date(Date.UTC(1999, 11, 22, 18))).name).toBe('Full moon')
+  })
+})

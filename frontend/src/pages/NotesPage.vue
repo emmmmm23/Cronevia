@@ -70,9 +70,10 @@ const edited = (n: NotebookNote) => { const d = new Date(n.updated_at); return N
         <h1>Notes</h1>
         <p>Ideas, lists and things to look up later.</p>
       </div>
-      <div class="new-notes" role="group" aria-label="New note">
-        <button type="button" class="new primary" @click="open(undefined, 'index')">New index card</button>
-        <button type="button" class="new" @click="open(undefined, 'sticky')">New sticky slip</button>
+      <div class="tray" role="group" aria-label="New note">
+        <button type="button" class="stationery cards" @click="open(undefined, 'index')"><span class="art" aria-hidden="true"><i></i><i></i><i></i></span><span class="cap">New index card</span></button>
+        <button type="button" class="stationery pad" @click="open(undefined, 'sticky')"><span class="art" aria-hidden="true"><i></i></span><span class="cap">New sticky slip</span></button>
+        <button type="button" class="stationery roll" @click="open(undefined, 'ticket')"><span class="art" aria-hidden="true"><i></i><b></b></span><span class="cap">New ticket stub</span></button>
       </div>
     </header>
 
@@ -84,6 +85,7 @@ const edited = (n: NotebookNote) => { const d = new Date(n.updated_at); return N
       <p v-if="error" role="alert" class="notes-notice">{{ error }} <button type="button" @click="error = ''">Dismiss</button></p>
       <div v-if="notes.length" class="finder">
         <label class="search"><span class="sr-only">Search notes</span><input v-model="query" type="search" placeholder="Search notes" /></label>
+        <p class="count" aria-live="polite">{{ visible.length }} {{ visible.length === 1 ? 'card' : 'cards' }} in the drawer</p>
         <div v-if="allTags.length" class="tags" role="group" aria-label="Filter by tag">
           <button type="button" :aria-pressed="!tag" @click="tag = ''">All</button>
           <button v-for="t in allTags" :key="t" type="button" :aria-pressed="tag === t" @click="tag = tag === t ? '' : t">{{ t }}</button>
@@ -142,7 +144,6 @@ const edited = (n: NotebookNote) => { const d = new Date(n.updated_at); return N
 .notes-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
 .notes-head h1{font:400 clamp(40px,7vw,60px)/1 'IM Fell English',Georgia,serif;letter-spacing:0;margin:0;color:#493020}
 .notes-head p{font:italic 19px/1.4 'Crimson Text',Georgia,serif;color:#71583e;margin:6px 0 0}
-.new-notes{display:flex;flex-wrap:wrap;gap:8px}
 .new{min-height:44px;padding:9px 16px;border:1px solid #c3ab85;background:#fdfaf5;color:#7b0323;border-radius:2px;font:500 16px 'Crimson Text',Georgia,serif;cursor:pointer}
 .new.primary{background:#7b0323;border-color:#5a0019;color:#fdfaf5}
 .new.danger{border-color:#7b0323}
@@ -150,12 +151,33 @@ const edited = (n: NotebookNote) => { const d = new Date(n.updated_at); return N
 .notes-notice{padding:12px 14px;background:#f5ebdd;border-left:3px solid #c99a2e;font:16px/1.5 'Crimson Text',Georgia,serif;margin:0 0 16px}
 .notes-notice button{min-height:36px;margin-left:8px;border:1px solid #c3ab85;background:#fdfaf5;color:#7b0323;padding:4px 10px;cursor:pointer}
 .notes-loading{min-height:240px;display:grid;place-items:center;font:italic 18px 'Crimson Text',Georgia,serif;color:#71583e}
-.finder{display:grid;gap:12px;margin-bottom:26px}
-.search input{width:100%;max-width:520px;min-height:46px;border:0;border-bottom:1.5px solid #c3ab85;background:transparent;font:18px 'Crimson Text',Georgia,serif;color:#2f3a4f;padding:6px 2px}
-.search input:focus{outline:none;border-bottom-color:#2f4b7c}
-.tags{display:flex;flex-wrap:wrap;gap:6px}
-.tags button{min-height:36px;padding:4px 12px;border:1px solid #c3ab85;border-radius:2px;background:transparent;font:15px 'Crimson Text',Georgia,serif;color:#71583e;cursor:pointer}
-.tags button[aria-pressed=true]{background:#3f6b52;border-color:#3f6b52;color:#fdfaf5}
+/* The stationery tray: pick up the paper you want to write on. */
+.tray{display:flex;gap:6px;padding:12px 14px 8px;background:linear-gradient(#6b4a33,#563a28);border-radius:4px;box-shadow:inset 0 3px 6px #0000004d,inset 0 -1px 0 #ffffff1f,0 1px 0 #fffdf3;color-scheme:light}
+.stationery{display:grid;justify-items:center;gap:6px;min-width:96px;min-height:96px;padding:4px 6px;border:0;background:transparent;cursor:pointer;color:#f3e6cf}
+.stationery .art{position:relative;display:block;width:64px;height:48px;transition:transform .18s ease}
+.stationery:hover .art,.stationery:focus-visible .art{transform:translateY(-5px) rotate(-2deg)}
+.cap{font:700 11px/1.1 'Courier Prime','Courier New',monospace;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.cards i{position:absolute;inset:6px 0 0;background:#fffdf3;border:1px solid #cdb999;background-image:linear-gradient(transparent 10px,#c75050 10px,#c75050 11px,transparent 11px),repeating-linear-gradient(transparent 0 6px,#9fb6d699 6px 7px);background-size:100% 100%,100% 7px;background-position:0 0,0 11px;background-repeat:no-repeat,repeat-y}
+.cards i:nth-child(1){transform:translate(3px,4px) rotate(4deg)}.cards i:nth-child(2){transform:translate(-2px,2px) rotate(-3deg)}
+.pad i{position:absolute;left:10px;right:10px;top:0;bottom:2px;background:#f6e3a8;box-shadow:0 1px 0 #e2c97c,0 2px 0 #f6e3a8,0 3px 0 #d9bd6c,0 4px 0 #f6e3a8,0 5px 0 #cfb05c,1px 7px 6px #00000040}
+.roll i{position:absolute;left:2px;top:4px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,#563a28 0 5px,#e7d4ac 5.5px 7px,#f2dfb7 7.5px 9px,#e7d4ac 9.5px 11px,#f2dfb7 11.5px 13px,#e7d4ac 13.5px 15px,#f2dfb7 15.5px);box-shadow:1px 3px 4px #00000040}
+.roll b{position:absolute;left:20px;top:36px;width:44px;height:14px;background:#f2dfb7;border-left:1px dashed #a0805a;transform:rotate(-6deg);background-image:radial-gradient(circle,#a0805a 1px,transparent 1.3px);background-size:5px 5px;background-repeat:repeat-y;background-position:3px 0}
+
+/* Finding a card: a brass label holder and card-catalogue guide cards. */
+.finder{display:grid;gap:14px;margin-bottom:30px}
+.search{display:block;max-width:420px;padding:5px;border-radius:6px;background:linear-gradient(135deg,#d8b778,#8f6a2e 48%,#c9a55e 52%,#7d5c27);box-shadow:0 2px 3px #3b291b40;position:relative}
+.search::before,.search::after{content:'';position:absolute;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f4dea4,#6d4e1d);box-shadow:0 1px 1px #0006}
+.search::before{left:7px}.search::after{right:7px}
+.search input{width:100%;min-height:44px;margin:0;border:0;border-radius:2px;background:#fffdf3;box-shadow:inset 0 1px 3px #3b291b33;padding:6px 14px 6px 22px;font:16px 'Courier Prime','Courier New',monospace;color:#1f2a44;color-scheme:light}
+.search input::placeholder{color:#8a7a62}
+.search input:focus{outline:none}
+.search:focus-within{box-shadow:0 0 0 2px #2f4b7c}
+.count{margin:-6px 0 0;font:italic 15px 'Crimson Text',Georgia,serif;color:#71583e}
+.tags{display:flex;flex-wrap:wrap;gap:2px 4px;padding:0 4px;border-bottom:2px solid #a8916c}
+.tags button{position:relative;min-height:38px;padding:8px 16px 6px;margin-bottom:-2px;border:1px solid #c3ab85;border-bottom:2px solid #a8916c;border-radius:9px 9px 0 0;background:#efe2c8;font:700 12px 'Courier Prime','Courier New',monospace;letter-spacing:.06em;text-transform:uppercase;color:#5e4630;cursor:pointer;transition:transform .15s ease;color-scheme:light}
+.tags button:hover{transform:translateY(-3px)}
+.tags button[aria-pressed=true]{background:#fffdf3;border-color:#a8916c;border-bottom-color:#fffdf3;color:#7b0323;transform:translateY(-5px);z-index:1}
+.tags button[aria-pressed=true]::after{content:'';position:absolute;left:-1px;right:-1px;bottom:-7px;height:7px;background:#fffdf3;border:1px solid #a8916c;border-top:0}
 
 /* The board: cards of different stock, slightly askew, laid on the desk. */
 .board{list-style:none;margin:0;padding:6px 0 0;columns:1;column-gap:22px;color-scheme:light}
@@ -205,9 +227,10 @@ const edited = (n: NotebookNote) => { const d = new Date(n.updated_at); return N
 .swatch input:checked{box-shadow:inset 0 0 0 3px #fffdf3,0 0 0 2px #2f4b7c}
 .swatch.cream{background:#fffdf3}.swatch.rose{background:#f7e1dc}.swatch.sage{background:#e3ead7}.swatch.sky{background:#dfe8f1}.swatch.ochre{background:#f6e3a8}
 .confirm{margin:0;font:16px 'Crimson Text',Georgia,serif;color:#7b0323}
-.notes-page :is(button,input,textarea):focus-visible{outline:2px solid #2f4b7c;outline-offset:2px}
+.notes-page :is(button,textarea):focus-visible{outline:2px solid #2f4b7c;outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+@media(max-width:639px){.notes-head>div:first-child{width:100%}.tray{width:100%;padding:10px 6px 6px}.stationery{flex:1;min-width:0}.tags{flex-wrap:nowrap;overflow-x:auto;padding-top:6px;scrollbar-width:none}.tags button{flex:none}}
 @media(min-width:640px){.board{columns:2}}
 @media(min-width:980px){.notes-page{padding:40px 28px 80px}.board{columns:3}}
 @media(min-width:1240px){.board{columns:4}}

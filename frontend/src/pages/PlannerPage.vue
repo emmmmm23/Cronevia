@@ -61,6 +61,8 @@ async function carryOver() {
     carryMessage.value = moving.length ? `${Math.min(moving.length, room)} unfinished ${moving.length === 1 ? 'task' : 'tasks'} moved to Monday.` : 'Last week has nothing left unfinished.'
   } catch { carryMessage.value = 'Last week could not be opened. Try again in a moment.' }
 }
+// Done tasks counted in fives, the way you would on paper: four strokes and a bar across.
+const tallyGroups = computed(() => { const g: number[] = []; for (let left = progress.value.done; left > 0; left -= 5) g.push(Math.min(5, left)); return g })
 const statusText = computed(() => status.value === 'saving' ? 'Saving…' : status.value === 'saved' ? 'Saved' : status.value === 'error' ? 'Not saved' : '')
 
 onBeforeRouteLeave(async () => { await save(); return !dirty.value || confirm('This week has changes that are not saved yet. Leave anyway?') })
@@ -76,10 +78,10 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
         <h1>Week {{ weekNumber(start) }}</h1>
         <p class="range">{{ weekRange(start) }}</p>
       </div>
-      <nav class="week-nav" aria-label="Choose a week">
-        <button type="button" @click="go(addDays(start, -7))"><span aria-hidden="true">‹</span> Previous week</button>
-        <button type="button" :disabled="isThisWeek" @click="go(weekStart(today))">This week</button>
-        <button type="button" @click="go(addDays(start, 7))">Next week <span aria-hidden="true">›</span></button>
+      <!-- On phones the page corners sit far below, so the week can also be turned from here. -->
+      <nav class="week-step" aria-label="Choose a week">
+        <button type="button" aria-label="Previous week" @click="go(addDays(start, -7))">‹ Week {{ weekNumber(addDays(start, -7)) }}</button>
+        <button type="button" aria-label="Next week" @click="go(addDays(start, 7))">Week {{ weekNumber(addDays(start, 7)) }} ›</button>
       </nav>
     </header>
 
@@ -90,15 +92,21 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
     <template v-else-if="week">
       <div class="planner-tools">
         <p class="tally">
-          <span v-if="progress.total">{{ progress.done }} of {{ progress.total }} done</span><span v-else>Nothing planned yet</span>
+          <template v-if="progress.total">
+            <span class="sticks" aria-hidden="true"><span v-for="(g, i) in tallyGroups" :key="i" class="group" :class="'n' + g"><i v-for="k in Math.min(g, 4)" :key="k"></i></span></span>
+            {{ progress.done }} of {{ progress.total }} done
+          </template>
+          <span v-else>Nothing planned yet</span>
         </p>
-        <button type="button" class="carry" @click="carryOver">Bring over last week’s unfinished tasks</button>
+        <button type="button" class="carry" @click="carryOver"><span class="migrate" aria-hidden="true">›</span>Bring over last week’s unfinished tasks</button>
         <span class="save-state" role="status">{{ statusText }}</span>
       </div>
       <p v-if="carryMessage" role="status" class="planner-notice">{{ carryMessage }}</p>
       <p v-if="status === 'error'" role="alert" class="planner-notice">{{ saveError }} <button type="button" @click="save">Save again</button></p>
 
       <div class="spread">
+        <button v-if="!isThisWeek" type="button" class="ribbon" @click="go(weekStart(today))">Back to this week</button>
+        <span v-else class="ribbon" aria-hidden="true">This week</span>
         <section class="page left" aria-label="Monday to Wednesday">
           <label class="focus">
             <span>This week, I want to</span>
@@ -121,7 +129,7 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
               <PlannerList v-model="week.days[n + 5]" :label="`Add a task for ${dayLabel(d)}`" />
             </article>
           </div>
-          <div class="corner">
+          <div class="week-margin">
             <article class="goals">
               <h2>Goals for the week</h2>
               <PlannerList v-model="week.goals" :max="limits.goals" label="Add a goal for this week" placeholder="Add a goal" />
@@ -132,6 +140,10 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
             </label>
           </div>
         </section>
+        <nav class="corners" aria-label="Turn the page">
+          <button type="button" class="corner prev" aria-label="Previous week" @click="go(addDays(start, -7))"><span>Week {{ weekNumber(addDays(start, -7)) }}</span></button>
+          <button type="button" class="corner next" aria-label="Next week" @click="go(addDays(start, 7))"><span>Week {{ weekNumber(addDays(start, 7)) }}</span></button>
+        </nav>
       </div>
     </template>
   </main>
@@ -142,9 +154,29 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
 .planner-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:18px}
 .planner-head h1{font:400 clamp(40px,7vw,60px)/1 'IM Fell English',Georgia,serif;letter-spacing:0;margin:0;color:#493020}
 .range{font:italic 19px/1.4 'Crimson Text',Georgia,serif;color:#71583e;margin:6px 0 0}
-.week-nav{display:flex;flex-wrap:wrap;gap:6px}
-.week-nav button,.planner-notice button,.carry{min-height:44px;padding:8px 14px;border:1px solid #c3ab85;background:#fdfaf5;color:#7b0323;border-radius:2px;font:500 15px 'Crimson Text',Georgia,serif;cursor:pointer}
-.week-nav button:disabled{opacity:.45;cursor:default}
+.week-step{display:flex;gap:6px}
+.week-step button,.planner-notice button{min-height:44px;padding:8px 12px;border:1px solid #c3ab85;background:#fdfaf5;color:#7b0323;border-radius:2px;font:500 16px 'Crimson Text',Georgia,serif;cursor:pointer}
+.carry{min-height:44px;display:inline-flex;align-items:center;gap:10px;padding:6px 4px;border:0;background:transparent;color:#1f2a44;font:italic 17px 'Crimson Text',Georgia,serif;cursor:pointer}
+.carry:hover{color:#7b0323}
+.migrate{display:grid;place-items:center;width:26px;height:26px;border:1.5px solid currentColor;border-radius:50%;font:700 18px/1 Georgia,serif;font-style:normal}
+.sticks{display:inline-flex;gap:9px;margin-right:10px;vertical-align:middle}
+.group{position:relative;display:inline-flex;gap:3px;height:20px;align-items:stretch}
+.group i{width:2px;background:#3f6b52;border-radius:1px;transform:rotate(3deg)}
+.group i:nth-child(2){transform:rotate(-2deg);height:94%}.group i:nth-child(3){transform:rotate(4deg)}
+.group.n5::after{content:'';position:absolute;left:-4px;right:-4px;top:9px;height:2px;background:#3f6b52;transform:rotate(-24deg)}
+/* Ribbon bookmark hanging from the top of the spread. */
+.ribbon{position:absolute;z-index:3;top:-6px;right:22px;width:44px;min-height:104px;padding:12px 0 22px;border:0;background:#7b0323;color:#fdfaf5;font:600 12px/1.15 'Crimson Text',Georgia,serif;text-align:center;writing-mode:vertical-rl;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 2px 3px #2b1f1740;cursor:pointer;display:flex;align-items:center;justify-content:center}
+span.ribbon{cursor:default;opacity:.92}
+button.ribbon:hover{background:#5a0019}
+/* Curled page corners turn the week. */
+.corners{display:none}
+.corner{position:absolute;z-index:3;bottom:-1px;width:86px;height:86px;border:0;padding:0;cursor:pointer;background:transparent}
+.corner span{position:absolute;bottom:10px;font:italic 15px 'Crimson Text',Georgia,serif;color:#493020;white-space:nowrap;transition:transform .2s}
+.corner::before{content:'';position:absolute;bottom:0;width:46px;height:46px;transition:width .2s,height .2s;box-shadow:-2px -2px 5px #2b1f1726}
+.corner.prev{left:-1px}.corner.prev::before{left:0;background:linear-gradient(45deg,#f5ebdd 50%,#e5d4bb 50%,#fffdf3 72%);border-top-right-radius:3px}.corner.prev span{left:54px;bottom:6px}
+.corner.next{right:-1px}.corner.next::before{right:0;background:linear-gradient(-45deg,#f5ebdd 50%,#e5d4bb 50%,#fffdf3 72%);box-shadow:2px -2px 5px #2b1f1726;border-top-left-radius:3px}.corner.next span{right:54px;bottom:6px}
+.corner:hover::before,.corner:focus-visible::before{width:62px;height:62px}
+.corner:hover span{transform:translateY(-2px)}
 .planner-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 14px}
 .tally{margin:0;font:17px 'Crimson Text',Georgia,serif;color:#3f6b52}
 .carry{border-style:dashed}
@@ -153,10 +185,10 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
 .planner-loading{min-height:240px;display:grid;place-items:center;font:italic 18px 'Crimson Text',Georgia,serif;color:#71583e}
 
 /* A week on two facing pages, stitched at the gutter. */
-.spread{display:grid;gap:18px;color-scheme:light}
+.spread{position:relative;display:grid;gap:18px;color-scheme:light}
 .page{position:relative;background:#fffdf3;border:1px solid #d7c7b3;padding:18px 18px 22px;box-shadow:0 1px 0 #e5d4bb,0 2px 0 #fdfaf5,0 3px 0 #d7c7b3;background-image:linear-gradient(90deg,transparent 46px,#d9a3a066 46px,#d9a3a066 47px,transparent 47px)}
 .gutter{display:none}
-.focus{display:block;padding:0 0 12px 40px;border-bottom:2px solid #2f4b7c33;margin-bottom:6px}
+.focus{display:block;padding:0 54px 12px 40px;border-bottom:2px solid #2f4b7c33;margin-bottom:6px}
 .focus span{display:block;font:italic 15px 'Crimson Text',Georgia,serif;color:#71583e}
 .focus input{width:100%;min-height:40px;border:0;background:transparent;font:23px/1.3 Caveat,cursive;color:#2f4b7c;padding:0}
 .focus input:focus{outline:none}.focus:focus-within{border-bottom-color:#2f4b7c}
@@ -166,7 +198,7 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
 .today .num::before{content:'';position:absolute;inset:-5px -1px -3px -1px;border:2px solid #7b0323;border-radius:48% 52% 45% 55%;transform:rotate(-8deg);opacity:.75}
 .today h2::after{content:'today';margin-left:10px;font:18px Caveat,cursive;color:#7b0323}
 .weekend{display:grid;gap:0}
-.corner{display:grid;gap:14px;margin-top:14px}
+.week-margin{display:grid;gap:14px;margin-top:14px}
 .goals{background:#fdfaf5;border:1px solid #c3ab85;padding:12px 14px;transform:rotate(-.4deg)}
 .goals h2,.margin-notes span{display:block;margin:0 0 4px;font:400 19px 'IM Fell English',Georgia,serif;color:#3f6b52;letter-spacing:0}
 .margin-notes{display:block;padding:12px 14px;background:#f5ebdd;border:1px dashed #c3ab85}
@@ -183,7 +215,8 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('beforeu
   .gutter{display:block;background:linear-gradient(90deg,#e5d4bb,#fffdf3 35%,#fffdf3 65%,#e5d4bb);border-block:1px solid #d7c7b3}
   .weekend{grid-template-columns:1fr 1fr;gap:18px}
   .weekend .day{padding-left:40px}
-  .corner{grid-template-columns:1.1fr 1fr;align-items:start}
+  .week-margin{grid-template-columns:1.1fr 1fr;align-items:start}
 }
-@media(max-width:420px){.week-nav{width:100%}.week-nav button{flex:1;padding-inline:8px}.save-state{margin-left:0}}
+@media(min-width:900px){.corners{display:block}.week-step{display:none}.page{padding-bottom:70px!important}}
+@media(max-width:420px){.week-step{width:100%}.week-step button{flex:1;padding-inline:8px}.save-state{margin-left:0}}
 </style>

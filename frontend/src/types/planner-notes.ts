@@ -156,3 +156,13 @@ export function parseAmount(value: string) {
   const n = Number(clean)
   return n < 10_000_000_000 ? n : null
 }
+
+/** The moon's phase for an almanac-style date leaf. Accurate to about a day, which is all a diary needs. */
+export function moonPhase(date: Date) {
+  const synodic = 29.530588853
+  const age = (((date.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % synodic + synodic) % synodic
+  const names = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent']
+  const marks = ['●', '☽', '◐', '◐', '○', '◑', '◑', '☾']
+  const index = Math.floor((age / synodic) * 8 + 0.5) % 8
+  return { name: names[index], mark: marks[index], age }
+}
