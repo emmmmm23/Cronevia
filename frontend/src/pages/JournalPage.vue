@@ -1,423 +1,426 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, shallowRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { useJournalStore } from '@/stores/journal'
-import type { JournalEntry } from '@/types'
-
 import JournalSharing from '@/components/journal/JournalSharing.vue'
 import AppSheet from '@/components/shared/AppSheet.vue'
-import {listJournals,manageSharing,type SharedJournal} from '@/services/shared-journals'
-import {journalDestination,journalEntryDestination,newJournalEntryDestination,isJournalId} from '@/services/journal-routes'
-import {useAuthStore} from '@/stores/auth'
-const store=useJournalStore(),route=useRoute(),router=useRouter(),auth=useAuthStore()
-const journals=ref<SharedJournal[]>([]),sharingOpen=ref(false),leaveOpen=ref(false),journalError=ref('')
-const selectedJournal=computed(()=>route.query.journal?journals.value.find(j=>j.id===route.query.journal):journals.value.find(j=>j.role==='owner'))
-const isOwner=computed(()=>selectedJournal.value?.role==='owner'),canWrite=computed(()=>['owner','editor'].includes(selectedJournal.value?.role||''))
-async function refreshJournals(){
- try{journals.value=(await listJournals())||[];if(!selectedJournal.value){store.clearEntries();journalError.value='This journal is unavailable or you no longer have access.'}else journalError.value=''}catch(e){journalError.value=(e as Error).message;store.clearEntries()}
+import { listJournals, manageSharing, type SharedJournal } from '@/services/shared-journals'
+import { journalDestination, journalEntryDestination, newJournalEntryDestination } from '@/services/journal-routes'
+import { fetchJournalIndex, filterCollection, type EntrySort, type JournalSummary } from '@/services/journal-collection'
+import { useJournalStore } from '@/stores/journal'
+import { useAuthStore } from '@/stores/auth'
+
+const store = useJournalStore(), auth = useAuthStore(), route = useRoute(), router = useRouter()
+const journals = ref<SharedJournal[]>([])
+const owned = computed(() => journals.value.filter(j => j.role === 'owner'))
+const shared = computed(() => journals.value.filter(j => j.role !== 'owner'))
+const selected = computed(() => route.query.journal === undefined
+  ? owned.value[0] : journals.value.find(j => j.id === route.query.journal))
+const isOwner = computed(() => selected.value?.role === 'owner')
+const canWrite = computed(() => isOwner.value || selected.value?.role === 'editor')
+const sharingOpen = ref(false), leaveOpen = ref(false)
+const loading = ref(true), processing = ref(false)
+const loadError = ref(''), actionError = ref('')
+const confirmation = ref<{ action: 'archive' | 'delete'; id: string } | null>(null)
+const entries = shallowRef<JournalSummary[]>([])
+const archived = ref(false), search = ref(''), mood = ref(''), month = ref('')
+const sort = ref<EntrySort>('newest')
+const batchSize = 12, visibleCount = ref(batchSize)
+
+const months = computed(() => [...new Set(entries.value.map(e => e.month))].sort().reverse())
+const moods = computed(() => [...new Map(entries.value.filter(e => e.mood).map(e => [e.moodKey, e.mood]))]
+  .sort((a, b) => a[1].localeCompare(b[1])))
+const filtered = computed(() => filterCollection(entries.value, search.value, mood.value, month.value, sort.value))
+const visible = computed(() => filtered.value.slice(0, visibleCount.value))
+const filtering = computed(() => !!(search.value || mood.value || month.value))
+const monthFormatter = new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' })
+const dayFormatter = new Intl.DateTimeFormat('en-PH', { month: 'short' })
+const savedFormatter = new Intl.DateTimeFormat('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+const monthName = (date: string) => monthFormatter.format(new Date(date + '-01T00:00:00'))
+const shortMonth = (date: string) => dayFormatter.format(new Date(date + 'T00:00:00'))
+
+function clearFilters() {
+  search.value = mood.value = month.value = ''
 }
-async function openCollection(){store.clearEntries();viewMode.value='active';search.value='';await refreshJournals();if(selectedJournal.value)await loadEntries()}
-async function leave(){processing.value=true;try{await manageSharing(selectedJournal.value!.id,'leave',auth.user!.id);leaveOpen.value=false;store.clearEntries();await router.replace(journalDestination())}catch(e){journalError.value=(e as Error).message}finally{processing.value=false}}
-let accessTimer:ReturnType<typeof setInterval>|undefined
-function checkAccess(){if(document.visibilityState==='visible')void refreshJournals()}
-watch(()=>route.query.journal,openCollection)
-
-const search = ref('')
-const activeMood = ref('')
-const viewMode = ref<'active' | 'archived'>('active')
-const confirmDelete = ref<string | null>(null)
-const confirmArchive = ref<string | null>(null)
-const processing = ref(false)
-
-const moods = [
-  { key: '',          label: 'All' },
-  { key: 'happy',     label: 'Happy' },
-  { key: 'excited',   label: 'Excited' },
-  { key: 'peaceful',  label: 'Peaceful' },
-  { key: 'nostalgic', label: 'Nostalgic' },
-  { key: 'sad',       label: 'Sad' },
-  { key: 'anxious',   label: 'Anxious' },
-  { key: 'neutral',   label: 'Neutral' },
-]
-
-onMounted(()=>{void openCollection();accessTimer=setInterval(checkAccess,30000);window.addEventListener('focus',checkAccess)})
-onBeforeUnmount(()=>{clearInterval(accessTimer);window.removeEventListener('focus',checkAccess);store.clearEntries()})
-
-async function loadEntries() {
-  const params: Record<string, string | number> = viewMode.value === 'archived' ? { archived: 'true' } : {}
-  if(route.query.journal){if(!isJournalId(route.query.journal))return;params.journal=route.query.journal}
-  await store.fetchEntries(params)
-}
-
-async function switchView(mode: 'active' | 'archived') {
-  viewMode.value = mode
-  search.value = ''
-  activeMood.value = ''
-  await loadEntries()
-}
-
-const filtered = computed(() => {
-  return store.entries.filter((entry: JournalEntry) => {
-    const matchesSearch =
-      !search.value ||
-      entry.title.toLowerCase().includes(search.value.toLowerCase()) ||
-      entry.content.toLowerCase().includes(search.value.toLowerCase())
-    const matchesMood =
-      !activeMood.value ||
-      entry.mood === activeMood.value ||
-      entry.mood_label?.toLowerCase() === activeMood.value.toLowerCase()
-    return matchesSearch && matchesMood
-  })
+watch([search, mood, month, sort, archived], () => {
+  visibleCount.value = batchSize
+  confirmation.value = null
+  actionError.value = ''
 })
 
-async function handleArchive(entryId: string) {
-  if (processing.value) return
-  processing.value = true
+let accessTimer: ReturnType<typeof setInterval>
+let reading: AbortController | undefined
+let accessRequest = 0
+function invalidate() {
+  reading?.abort()
+  entries.value = []
+  store.clearEntries()
+  confirmation.value = null
+  sharingOpen.value = leaveOpen.value = false
+  clearFilters()
+}
+
+async function loadEntries(background = false) {
+  const journal = selected.value
+  if (!journal) return
+  reading?.abort()
+  const request = new AbortController()
+  reading = request
+  if (!background) {
+    entries.value = []
+    loading.value = true
+  }
   try {
-    await store.archiveEntry(entryId)
-    confirmArchive.value = null
-  } catch (err) {
-    console.error('Archive failed:', err)
+    const rows = await fetchJournalIndex(journal.id, archived.value, request.signal)
+    if (request.signal.aborted) return
+    entries.value = rows
+    loadError.value = actionError.value = ''
+    if (mood.value && !rows.some(e => e.moodKey === mood.value)) mood.value = ''
+    if (month.value && !rows.some(e => e.month === month.value)) month.value = ''
+  } catch (error) {
+    if (request.signal.aborted) return
+    invalidate()
+    loadError.value = (error as { status?: number }).status === 403
+      ? 'This journal is unavailable or your access has ended.'
+      : 'We couldn’t load your entries. Please try again.'
+    loading.value = false
+  } finally {
+    if (!request.signal.aborted) loading.value = false
+  }
+}
+
+async function refreshJournals(reload = false) {
+  const request = ++accessRequest
+  const previous = selected.value
+  try {
+    const next = await listJournals()
+    if (request !== accessRequest) return
+    journals.value = next || []
+    if (!selected.value) {
+      invalidate()
+      loadError.value = 'This journal is unavailable or your access has ended.'
+      loading.value = false
+      return
+    }
+    if (previous?.id !== selected.value.id || previous.role !== selected.value.role) {
+      invalidate()
+      archived.value = false
+      reload = true
+    }
+    if (reload || loadError.value || !isOwner.value) await loadEntries(!reload)
+  } catch {
+    if (request !== accessRequest) return
+    invalidate()
+    journals.value = []
+    loading.value = false
+    loadError.value = 'We couldn’t check journal access. Please try again.'
+  }
+}
+function checkAccess() {
+  if (!processing.value && !loading.value && document.visibilityState === 'visible') void refreshJournals()
+}
+function switchView(showArchive: boolean) {
+  if (!isOwner.value || archived.value === showArchive || processing.value) return
+  archived.value = showArchive
+  clearFilters()
+  void loadEntries()
+}
+onMounted(() => {
+  void refreshJournals(true)
+  accessTimer = setInterval(checkAccess, 30000)
+  window.addEventListener('focus', checkAccess)
+})
+onBeforeUnmount(() => {
+  accessRequest++
+  clearInterval(accessTimer)
+  window.removeEventListener('focus', checkAccess)
+  invalidate()
+})
+
+async function leave() {
+  if (!selected.value || isOwner.value || processing.value || !auth.user) return
+  processing.value = true
+  actionError.value = ''
+  try {
+    await manageSharing(selected.value.id, 'leave', auth.user.id)
+    invalidate()
+    await router.replace(journalDestination())
+  } catch {
+    actionError.value = 'We couldn’t leave this journal. Please try again.'
   } finally {
     processing.value = false
   }
 }
 
-async function handleRestore(entryId: string) {
-  if (processing.value) return
+async function changeEntry(action: 'archive' | 'restore' | 'delete', id: string) {
+  if (processing.value || !isOwner.value || !entries.value.some(e => e.id === id)) return
   processing.value = true
+  actionError.value = ''
   try {
-    await store.restoreEntry(entryId)
-  } catch (err) {
-    console.error('Restore failed:', err)
+    if (action === 'archive') await store.archiveEntry(id)
+    else if (action === 'restore') await store.restoreEntry(id)
+    else await store.deleteEntry(id)
+    // Restored entries belong only to the active view.
+    store.clearEntries()
+    entries.value = entries.value.filter(e => e.id !== id)
+    if (!months.value.includes(month.value)) month.value = ''
+    if (!moods.value.some(([key]) => key === mood.value)) mood.value = ''
+    confirmation.value = null
+  } catch {
+    actionError.value = 'We couldn’t confirm that change. Refresh the journal before trying again.'
   } finally {
     processing.value = false
   }
-}
-
-async function handleDelete(entryId: string) {
-  if (processing.value) return
-  processing.value = true
-  try {
-    await store.deleteEntry(entryId)
-    confirmDelete.value = null
-  } catch (err) {
-    console.error('Delete failed:', err)
-  } finally {
-    processing.value = false
-  }
-}
-
-function excerpt(content: string, max = 140): string {
-  return content.length > max ? content.slice(0, max).trimEnd() + '…' : content
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
-}
-
-function formatSaved(isoStr: string): string {
-  const d = new Date(isoStr)
-  return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) +
-    ' at ' + d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })
 }
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#f5ebdd]">
-
-    <!-- Page header -->
-    <div class="bg-[#fdfaf5] border-b border-[#e5d4bb]">
-      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-widest text-[#8a5c2e] mb-1">Your words</p>
-            <h1 class="text-3xl font-bold text-[#2b1a10]" style="font-family:'Playfair Display',Georgia,serif;">
-              Journal
-            </h1>
-            <p class="mt-1 text-sm text-[#6b4423]">Your pages, your moments, your story.</p>
-          </div>
-          <RouterLink
-            :to="newJournalEntryDestination(selectedJournal?.id)" v-if="canWrite"
-            class="inline-flex items-center gap-2 bg-[#7B0323] text-[#fdfaf5] text-sm font-semibold px-5 py-2.5 rounded border border-[#5a0019] hover:bg-[#5a0019] transition-colors shrink-0"
-          >
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+  <div class="collection">
+    <div class="wrapper">
+      <header class="masthead">
+        <div>
+          <h1>Journal</h1>
+          <p v-if="selected && journals.length===1" class="title-note">{{ selected.title }} <span>· {{ selected.role }}</span></p>
+        </div>
+        <div class="actions" v-if="selected">
+          <button v-if="isOwner" class="secondary" @click="sharingOpen=true">Share journal</button>
+          <button v-else class="secondary" @click="actionError=''; leaveOpen=true">Leave journal</button>
+          <RouterLink v-if="canWrite" :to="newJournalEntryDestination(selected.id)" class="primary">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m16 4 1.5-1.5a2.8 2.8 0 0 1 4 4L8 20l-6 2 2-6L16 4Zm-1 1 4 4"/>
             </svg>
             Write an Entry
           </RouterLink>
         </div>
-      </div>
-    </div>
+      </header>
 
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-
-      <nav class="journal-collections" aria-label="Journal collections"><div><h2>My journals</h2><RouterLink v-for="j in journals.filter(item=>item.role==='owner')" :key="j.id" :to="journalDestination(j.id)" :aria-current="selectedJournal?.id===j.id?'page':undefined">{{j.title}} <span v-if="j.shared">Shared · Owner</span></RouterLink></div><div><h2>Shared with me</h2><RouterLink v-for="j in journals.filter(item=>item.role!=='owner')" :key="j.id" :to="journalDestination(j.id)" :aria-current="selectedJournal?.id===j.id?'page':undefined">{{j.title}} <span>{{j.role}}</span></RouterLink><p v-if="!journals.some(j=>j.role!=='owner')">Journals you accept will appear here.</p></div></nav>
-      <div class="journal-sharing-bar" v-if="selectedJournal"><p>{{selectedJournal.title}} · <strong>{{selectedJournal.role}}</strong></p><button v-if="isOwner" @click="sharingOpen=true">Share journal</button><button v-else @click="leaveOpen=true">Leave journal</button></div>
-      <p v-if="journalError" role="alert" class="journal-access-error">{{journalError}} <RouterLink :to="journalDestination()">Back to my journal</RouterLink></p>
-      <JournalSharing v-if="selectedJournal&&isOwner" v-model="sharingOpen" :journal="selectedJournal" @changed="refreshJournals" />
-      <AppSheet v-model="leaveOpen" title="Leave this journal?"><p>You will lose access to its shared pages. Your personal journal will stay with you. You’ll need a new invitation to rejoin.</p><p v-if="journalError" role="alert">{{journalError}}</p><template #footer><button :disabled="processing" @click="leaveOpen=false">Cancel</button><button :disabled="processing" @click="leave">Leave journal</button></template></AppSheet>
-      <!-- View mode tabs -->
-      <div class="flex items-center gap-2 mb-6 border-b border-[#e5d4bb] pb-0">
-        <button
-          type="button"
-          :class="[
-            'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors',
-            viewMode === 'active'
-              ? 'text-[#7B0323] border-[#7B0323]'
-              : 'text-[#a68e73] border-transparent hover:text-[#7B0323]',
-          ]"
-          @click="switchView('active')"
-        >
-          Recent Entries
-        </button>
-        <button
-          type="button"
-          :class="[
-            'px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors',
-            viewMode === 'archived'
-              ? 'text-[#7B0323] border-[#7B0323]'
-              : 'text-[#a68e73] border-transparent hover:text-[#7B0323]',
-          ]"
-          v-if="isOwner" @click="switchView('archived')"
-        >
-          Archive
-        </button>
-      </div>
-
-      <!-- Loading state -->
-      <div v-if="store.loading" class="flex flex-col gap-4">
-        <div v-for="i in 3" :key="i" class="bg-[#fdfaf5] border border-[#e5d4bb] rounded-sm p-5 animate-pulse">
-          <div class="h-3 bg-[#e5d4bb] rounded w-32 mb-3" />
-          <div class="h-5 bg-[#e5d4bb] rounded w-2/3 mb-2" />
-          <div class="h-3 bg-[#e5d4bb] rounded w-full mb-1" />
-          <div class="h-3 bg-[#e5d4bb] rounded w-4/5" />
+      <nav v-if="journals.length > 1" class="shelf" aria-label="Journal collections">
+        <div v-for="section in [{label:'My journals',items:owned},{label:'Shared with me',items:shared}]" :key="section.label">
+          <template v-if="section.items.length">
+            <h2>{{ section.label }}</h2>
+            <RouterLink v-for="j in section.items" :key="j.id" :to="journalDestination(j.id)"
+              :aria-current="selected?.id===j.id ? 'page' : undefined">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 18H6a2 2 0 0 0 0 4h14V2H6a2 2 0 0 0-2 2v16M8 2v16M12 7h4"/></svg>
+              <span>{{ j.title }}<small v-if="j.shared"> · {{ j.role==='owner' ? 'Shared' : j.role }}</small></span>
+            </RouterLink>
+          </template>
         </div>
-      </div>
+      </nav>
+      <JournalSharing v-if="selected && isOwner" v-model="sharingOpen" :journal="selected" @changed="refreshJournals()" />
+      <AppSheet v-model="leaveOpen" title="Leave this journal?">
+        <p>You’ll lose access to these shared pages. You’ll need a new invitation to rejoin.</p>
+        <p v-if="actionError" role="alert">{{ actionError }}</p>
+        <template #footer>
+          <div class="actions">
+            <button class="secondary" :disabled="processing" @click="leaveOpen=false; actionError=''">Cancel</button>
+            <button class="primary" :disabled="processing" @click="leave">Leave journal</button>
+          </div>
+        </template>
+      </AppSheet>
 
-      <!-- Error state -->
-      <div v-else-if="store.error" class="text-center py-16">
-        <p class="text-sm text-[#8f1d2c] mb-4">{{ store.error }}</p>
-        <button
-          type="button"
-          class="text-sm font-semibold text-[#7B0323] hover:underline"
-          @click="loadEntries"
-        >
-          Try Again
-        </button>
+      <div v-if="loadError" class="empty" role="alert">
+        <p>{{ loadError }}</p>
+        <button class="secondary" @click="refreshJournals(true)">Try again</button>
+        <RouterLink v-if="route.query.journal !== undefined" class="text-link" :to="journalDestination()">Back to my journal</RouterLink>
       </div>
-
       <template v-else>
-        <!-- Search + mood filter -->
-        <div v-if="store.entries.length > 0" class="flex flex-col sm:flex-row gap-3 mb-6">
-          <div class="relative flex-1 max-w-xs">
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a68e73]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-            </svg>
-            <input
-              v-model="search"
-              type="search"
-              placeholder="Search entries…"
-              aria-label="Search journal entries"
-              class="w-full pl-9 pr-3 py-2.5 text-sm bg-[#fdfaf5] border border-[#d7c7b3] rounded text-[#2b1a10] placeholder:text-[#a68e73] focus:outline-none focus:border-[#7B0323] focus:ring-2 focus:ring-[#7B0323]/10 transition"
-            />
-          </div>
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by mood">
-            <button
-              v-for="m in moods"
-              :key="m.key"
-              type="button"
-              :aria-pressed="activeMood === m.key"
-              :class="[
-                'px-3 py-1.5 text-xs font-semibold rounded border transition-colors',
-                activeMood === m.key
-                  ? 'bg-[#7B0323] text-[#fdfaf5] border-[#5a0019]'
-                  : 'bg-[#fdfaf5] text-[#6b4423] border-[#d7c7b3] hover:border-[#7B0323] hover:text-[#7B0323]',
-              ]"
-              @click="activeMood = m.key"
-            >
-              {{ m.label }}
-            </button>
-          </div>
+        <div v-if="selected" class="tabs">
+          <h2 v-if="!isOwner">Entries</h2>
+          <button v-else :aria-pressed="!archived" :disabled="processing" @click="switchView(false)">Entries</button>
+          <button v-if="isOwner" :aria-pressed="archived" :disabled="processing" @click="switchView(true)">Archive</button>
+          <span v-if="!loading" role="status">{{ filtering ? filtered.length+' of ' : '' }}{{ entries.length }} {{ entries.length === 1 ? 'entry' : 'entries' }}</span>
         </div>
 
-        <!-- Entries -->
-        <div v-if="filtered.length > 0" class="flex flex-col gap-5">
-          <article
-            v-for="entry in filtered"
-            :key="entry.id"
-            class="bg-[#fdfaf5] border border-[#d7c7b3] rounded-sm hover:border-[#c4ad94] hover:shadow-md transition-all duration-200 overflow-hidden"
-          >
-            <div class="px-6 py-5">
-              <!-- Date row -->
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
-                <span class="text-xl" v-if="entry.mood_emoji" :title="entry.mood_label ?? entry.mood ?? ''" :aria-label="entry.mood_label ?? entry.mood ?? 'mood'">
-                  {{ entry.mood_emoji }}
-                </span>
-                <time class="text-xs font-semibold uppercase tracking-widest text-[#8a5c2e]">
-                  {{ formatDate(entry.entry_date) }}
-                </time>
-                <span v-if="entry.location_name" class="text-xs text-[#a68e73] flex items-center gap-1">
-                  <svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"/>
-                  </svg>
-                  {{ entry.location_name }}
-                </span>
-              </div>
+        <p v-if="loading" class="empty" role="status">Opening your journal…</p>
+        <div v-else-if="!entries.length" class="empty">
+          <img v-if="canWrite && !archived" src="/stickers-builtin/pencil-01.svg" width="70" height="70" alt="" />
+          <h2>{{ archived ? 'Your archive is empty' : canWrite ? 'Your first page is waiting' : 'No shared entries yet' }}</h2>
+          <p>{{ archived ? 'Entries you archive will appear here.' : canWrite ? 'Start with a place, a photo, or a few lines about today.' : 'Pages shared with you will appear here.' }}</p>
+          <RouterLink v-if="canWrite && !archived && selected" class="primary" :to="newJournalEntryDestination(selected.id)">Write Your First Entry</RouterLink>
+        </div>
+        <template v-else>
+          <div v-if="entries.length>1 || filtering" class="filters" role="search" aria-label="Find a journal entry">
+            <label class="search">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              <input type="search" v-model="search" placeholder="Search entries, places, #tags" aria-label="Search journal entries" />
+            </label>
+            <select v-if="months.length > 1 || month" v-model="month" aria-label="Filter by month">
+              <option value="">All months</option>
+              <option v-for="key in months" :key="key" :value="key">{{ monthName(key) }}</option>
+            </select>
+            <select v-if="moods.length" v-model="mood" aria-label="Filter by mood">
+              <option value="">All moods</option>
+              <option v-for="[key,label] in moods" :key="key" :value="key">{{ label }}</option>
+            </select>
+            <select v-model="sort" aria-label="Sort entries">
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+              <option value="updated">Last edited</option><option value="title">Title A–Z</option>
+            </select>
+          </div>
+          <div v-if="filtering && filtered.length" class="filter-reset"><button @click="clearFilters">Clear filters</button></div>
+          <p v-if="actionError && !leaveOpen" role="alert" class="warning">{{ actionError }} <button @click="loadEntries()">Refresh</button></p>
+          <div v-if="!filtered.length" class="empty">
+            <h2>No entries match these filters</h2>
+            <button class="secondary" @click="clearFilters">Clear filters</button>
+          </div>
 
-              <!-- Title -->
-              <h2 class="text-lg font-bold text-[#2b1a10] mb-2 leading-snug" style="font-family:'Playfair Display',Georgia,serif;">
-                {{ entry.title }}
-              </h2>
-
-              <!-- Excerpt — plain text only, no v-html (XSS protection) -->
-              <p class="text-sm text-[#6b4423] leading-relaxed line-clamp-2 mb-4 whitespace-pre-line">
-                {{ excerpt(entry.content) }}
-              </p>
-
-              <!-- Footer -->
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <p class="text-xs text-[#c4ad94]">
-                  Saved {{ formatSaved(entry.updated_at) }}
-                </p>
-                <div class="flex items-center gap-3">
-                  <RouterLink
-                    :to="journalEntryDestination(entry.id)"
-                    class="text-xs font-semibold text-[#7B0323] hover:underline inline-flex items-center gap-1"
-                  >
-                    {{ viewMode === 'archived' ? 'View Entry' : 'Read Entry' }}
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12h15m0 0l-6.75-6.75M19.5 12l-6.75 6.75" />
-                    </svg>
-                  </RouterLink>
-
-                  <!-- Restore button (archived view) -->
-                  <button
-                    v-if="isOwner && viewMode === 'archived'"
-                    type="button"
-                    :disabled="processing"
-                    class="text-xs font-semibold text-[#8a5c2e] hover:text-[#7B0323] hover:underline disabled:opacity-50"
-                    @click="handleRestore(entry.id)"
-                  >
-                    Restore
-                  </button>
-
-                  <!-- Archive button (active view) -->
-                  <button
-                    v-if="isOwner && viewMode === 'active'"
-                    type="button"
-                    :disabled="processing"
-                    class="text-xs font-semibold text-[#a68e73] hover:text-[#7B0323] hover:underline disabled:opacity-50"
-                    @click="confirmArchive = entry.id"
-                  >
-                    Archive
-                  </button>
-
-                  <!-- Delete button -->
-                  <button
-                    type="button"
-                    :disabled="processing"
-                    class="text-xs font-semibold text-[#c4ad94] hover:text-[#7B0323] hover:underline disabled:opacity-50"
-                    v-if="isOwner" @click="confirmDelete = entry.id"
-                  >
-                    Delete
-                  </button>
+          <div v-else class="ledger">
+            <article v-for="entry in visible" :key="entry.id">
+              <time :datetime="entry.date" class="date">
+                <span>{{ shortMonth(entry.date) }}</span>
+                <strong>{{ entry.date.slice(8,10) }}</strong>
+                <span>{{ entry.date.slice(0,4) }}</span>
+              </time>
+              <div class="entry">
+                <img v-if="entry.sticker" :src="'/stickers-builtin/'+entry.sticker.path" :alt="entry.sticker.name" loading="lazy" class="art" />
+                <div class="metadata">
+                  <span v-if="entry.draft" class="draft">Draft</span>
+                  <span v-if="isOwner && selected?.shared">{{ entry.shared && !entry.draft && !archived ? 'Shared' : 'Private' }}</span>
+                  <span v-if="entry.mood">{{ entry.emoji && entry.emoji !== entry.mood ? entry.emoji : '' }} {{ entry.mood }}</span>
+                  <span v-if="entry.place">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2.5"/><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/></svg>
+                    {{ entry.place }}
+                  </span>
+                  <span v-if="entry.photos">{{ entry.photos }} {{ entry.photos===1?'photo':'photos' }}</span>
+                  <span v-if="entry.stickers">{{ entry.stickers }} {{ entry.stickers===1?'sticker':'stickers' }}</span>
+                </div>
+                <h2><RouterLink :to="journalEntryDestination(entry.id)">{{ entry.title }}</RouterLink></h2>
+                <p class="excerpt">{{ entry.excerpt }}</p>
+                <div v-if="entry.tags.length" class="tags">
+                  <button v-for="tag in entry.tags" :key="tag" :aria-pressed="search==='#'+tag"
+                    @click="search=search==='#'+tag ? '' : '#'+tag">#{{ tag }}</button>
+                </div>
+                <div class="footer">
+                  <span v-if="entry.updated">Edited {{ savedFormatter.format(new Date(entry.updated)) }}</span>
+                  <div class="links">
+                    <RouterLink :to="journalEntryDestination(entry.id)" class="text-link">
+                      {{ archived ? 'View Entry' : 'Read Entry' }} <span aria-hidden="true">→</span>
+                    </RouterLink>
+                    <template v-if="isOwner">
+                      <button v-if="archived" :disabled="processing" @click="changeEntry('restore',entry.id)">Restore</button>
+                      <button v-else :disabled="processing" @click="confirmation={action:'archive',id:entry.id}">Archive</button>
+                      <button :disabled="processing" @click="confirmation={action:'delete',id:entry.id}">Delete</button>
+                    </template>
+                  </div>
+                </div>
+                <div v-if="isOwner && confirmation?.id===entry.id" class="confirm" role="group" aria-label="Confirm entry change">
+                  <p>{{ confirmation.action==='delete' ? 'Delete this entry permanently? This cannot be undone.' : 'Move this entry to your archive? You can restore it later.' }}</p>
+                  <div class="actions">
+                    <button :disabled="processing" class="primary" @click="changeEntry(confirmation.action,entry.id)">
+                      {{ confirmation.action==='delete' ? 'Delete Entry' : 'Archive Entry' }}
+                    </button>
+                    <button :disabled="processing" class="secondary" @click="confirmation=null">Cancel</button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="h-0.5 bg-gradient-to-r from-[#7B0323]/20 via-[#7B0323]/40 to-transparent" aria-hidden="true" />
-
-            <!-- Archive confirmation -->
-            <div v-if="confirmArchive === entry.id" class="bg-[#fdf2f3] border-t border-[#eeaab5] px-6 py-4">
-              <p class="text-sm text-[#7B0323] mb-3">
-                <strong>Archive this entry?</strong><br>
-                It will be moved to your Archive and won't appear in your recent entries.
-              </p>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  :disabled="processing"
-                  class="px-4 py-2 text-sm font-semibold bg-[#7B0323] text-[#fdfaf5] rounded border border-[#5a0019] hover:bg-[#5a0019] disabled:opacity-50 transition-colors"
-                  @click="handleArchive(entry.id)"
-                >
-                  Archive Entry
-                </button>
-                <button
-                  type="button"
-                  :disabled="processing"
-                  class="px-4 py-2 text-sm font-semibold text-[#8a5c2e] hover:text-[#7B0323] disabled:opacity-50"
-                  @click="confirmArchive = null"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-
-            <!-- Delete confirmation -->
-            <div v-if="confirmDelete === entry.id" class="bg-[#fdf2f3] border-t border-[#eeaab5] px-6 py-4">
-              <p class="text-sm text-[#7B0323] mb-3">
-                <strong>Delete this journal entry?</strong><br>
-                This entry will be permanently removed. This action cannot be undone.
-              </p>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  :disabled="processing"
-                  class="px-4 py-2 text-sm font-semibold bg-[#7B0323] text-[#fdfaf5] rounded border border-[#5a0019] hover:bg-[#5a0019] disabled:opacity-50 transition-colors"
-                  @click="handleDelete(entry.id)"
-                >
-                  Delete Entry
-                </button>
-                <button
-                  type="button"
-                  :disabled="processing"
-                  class="px-4 py-2 text-sm font-semibold text-[#8a5c2e] hover:text-[#7B0323] disabled:opacity-50"
-                  @click="confirmDelete = null"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <!-- Empty state — no filter active -->
-        <div v-else-if="store.entries.length === 0 && !search && !activeMood" class="text-center py-20">
-          <div class="w-16 h-16 mx-auto mb-5 rounded border border-[#d7c7b3] bg-[#fdfaf5] flex items-center justify-center text-[#c4ad94]">
-            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
-              <path v-if="viewMode === 'active'" stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-              <path v-else stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
-            </svg>
+            </article>
           </div>
-          <h3 class="text-lg font-bold text-[#2b1a10] mb-2" style="font-family:'Playfair Display',serif;">
-            {{ viewMode === 'active' ? 'Your journal is still empty.' : 'Your archive is empty.' }}
-          </h3>
-          <p class="text-sm text-[#8a5c2e] mb-6">
-            {{ viewMode === 'active' ? 'Every story starts with a first page.' : 'Archived entries will appear here.' }}
-          </p>
-          <RouterLink
-            v-if="viewMode === 'active'"
-            :to="{ name: 'journal.create' }"
-            class="inline-flex items-center gap-2 bg-[#7B0323] text-[#fdfaf5] text-sm font-semibold px-6 py-3 rounded border border-[#5a0019] hover:bg-[#5a0019] transition-colors"
-          >
-            Write Your First Entry
-          </RouterLink>
-        </div>
-
-        <!-- Empty state — search/filter active -->
-        <div v-else class="text-center py-16">
-          <p class="text-sm text-[#8a5c2e]">No entries match your search.</p>
-          <button type="button" class="mt-3 text-xs font-semibold text-[#7B0323] hover:underline" @click="search = ''; activeMood = ''">
-            Clear filters
-          </button>
-        </div>
+          <div v-if="filtered.length > visibleCount" class="more">
+            <button class="secondary" @click="visibleCount+=batchSize">Show more entries ({{ filtered.length-visibleCount }} left)</button>
+          </div>
+        </template>
       </template>
     </div>
   </div>
 </template>
 
-<style scoped>.journal-collections{display:grid;gap:20px;margin-bottom:26px}.journal-collections>div{display:flex;gap:8px;flex-wrap:wrap;align-content:start}.journal-collections h2{width:100%;font:20px Georgia,serif;margin-bottom:5px}.journal-collections a{padding:12px 16px;min-height:48px;display:grid;gap:4px;border:1px solid var(--vintage-line,#c9b08a);border-radius:5px;background:var(--vintage-card,#fbf2df)}.journal-collections a[aria-current=page]{outline:2px solid #967047;outline-offset:2px}.journal-collections span{font-size:11px;text-transform:capitalize}.journal-collections p{font-size:13px;opacity:.8}.journal-sharing-bar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:22px}.journal-sharing-bar button,.journal-access-error a{min-height:48px;display:inline-flex;align-items:center;padding:10px 16px;border:1px solid currentColor;border-radius:5px}.journal-access-error{padding:18px;border:1px solid #b37b54;margin-bottom:18px}@media(min-width:640px){.journal-collections{grid-template-columns:1fr 1fr}}.journal-sharing-bar button:focus-visible,.journal-collections a:focus-visible{outline:2px solid #a6773f;outline-offset:4px}</style>
-
-<style scoped>.journal-collections a{min-width:0;max-width:100%;overflow-wrap:anywhere}.journal-sharing-bar p{min-width:0;overflow-wrap:anywhere;flex:1}</style>
+<style scoped>
+.collection {
+  --bg:var(--vintage-page,#faf8f5); --sheet:var(--vintage-card,#fff); --ink:var(--vintage-brand-strong,#34221c);
+  --muted:var(--vintage-muted,#67544c); --edge:var(--vintage-line,#d6c9c1); --accent:var(--vintage-brand,#783343); --button:var(--vintage-brand,#783343);
+  --wash:var(--vintage-soft,#f4eee9);
+  min-height:100vh; background:var(--bg); color:var(--ink); overflow-wrap:anywhere;
+}
+html[data-theme="dark"] .collection {
+  --bg:#201c19; --sheet:#2d2723; --ink:#fcf3e0; --muted:#d7c4b1; --edge:#6a5949;
+  --wash:#433931; --accent:#f2b4b9; --button:#87384b;
+}
+.wrapper { width:min(100%,1060px); margin:auto; padding:clamp(24px,4vw,48px) clamp(16px,4vw,40px) 72px }
+.masthead,.actions,.tabs,.shelf,.shelf>div,.links,.footer,.metadata,.tags { display:flex; align-items:center; flex-wrap:wrap }
+.masthead,.footer { justify-content:space-between; gap:12px }
+.masthead { margin-bottom:24px; align-items:flex-end }
+.masthead h1 { font:600 clamp(38px,5vw,54px)/1.1 var(--font-serif); letter-spacing:-.04em }
+.title-note { font-size:14px; margin-top:9px; color:var(--muted) }
+.title-note span { text-transform:capitalize }
+.actions { gap:10px }
+button,a { cursor:pointer; touch-action:manipulation }
+button:disabled { opacity:.55; cursor:wait }
+:is(button,a,input,select):focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none }
+button,.secondary,.primary,.text-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; gap:8px; font-size:14px; font-weight:550 }
+.secondary,.primary { border-radius:6px; padding:9px 16px; border:1px solid var(--edge) }
+.secondary { background:var(--sheet); color:var(--ink) }
+.primary { background:var(--button); border-color:var(--button); color:#fff9ee }
+.primary:hover { background:#602637 }
+.secondary:hover,.shelf a:hover { border-color:var(--accent) }
+.shelf { align-items:flex-start; margin:0 0 22px; gap:18px 36px }
+.shelf>div { gap:8px; min-width:0 }
+.shelf>div:empty { display:none }
+.shelf h2 { width:100%; font:600 12px var(--font-sans); letter-spacing:.08em; text-transform:uppercase; color:var(--muted) }
+.shelf a { display:flex; gap:8px; align-items:center; padding:8px 12px; border:1px solid var(--edge); min-height:44px; font-size:14px; border-radius:4px; max-width:100% }
+.shelf small { text-transform:capitalize }
+.shelf a[aria-current=page] { background:var(--sheet); border-color:var(--accent); box-shadow:inset 3px 0 var(--accent) }
+.tabs { border-bottom:1px solid var(--edge); gap:24px; margin-bottom:20px }
+.tabs h2 { font:600 15px var(--font-sans); margin:12px 0 }
+.tabs button { color:var(--muted); padding:0 4px; border-bottom:2px solid transparent }
+.tabs button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
+.tabs span { margin-left:auto; font-size:13px; color:var(--muted) }
+.filters { display:flex; gap:10px; margin-bottom:18px }
+.filters select { width:166px }
+.filters select:last-child { width:142px }
+.filters .search { flex:1; min-width:0 }
+.search { position:relative }
+.search svg { color:var(--muted); position:absolute; left:14px; top:50%; transform:translateY(-50%) }
+input,select { color:var(--ink); background:var(--sheet); font-size:14px; min-width:0; width:100%; min-height:46px; padding:8px 10px; border:1px solid var(--edge); border-radius:6px; text-overflow:ellipsis }
+input { padding-left:42px }
+input::placeholder { color:var(--muted); opacity:1 }
+.filter-reset { text-align:right; margin:-15px 0 6px; color:var(--accent) }
+.empty,.more { text-align:center; display:grid; justify-items:center; gap:14px; padding:42px 12px }
+.empty h2 { font:600 26px/1.3 var(--font-serif) }
+.empty p { color:var(--muted); font-size:15px }
+.ledger { background:var(--sheet); border:1px solid var(--edge); border-radius:8px; box-shadow:0 4px 0 -1px var(--sheet),0 4px 0 var(--edge),0 12px 20px -18px #3d2712a3 }
+article { display:grid; grid-template-columns:116px minmax(0,1fr) }
+article + article { border-top:1px solid var(--edge) }
+.date { display:flex; flex-direction:column; align-items:center; border-right:1px solid var(--edge); padding:30px 0; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.12em; gap:3px }
+.date strong { font:normal 38px/1.1 Georgia,serif; color:var(--accent); letter-spacing:-.04em }
+.entry { padding:24px 28px 12px; min-width:0 }
+.art { float:right; width:75px; height:75px; object-fit:contain; margin:0 0 8px 12px; transform:rotate(7deg); filter:drop-shadow(1px 3px 1px #452f2420) }
+.metadata { color:var(--muted); font-size:12px; gap:6px 16px; margin-bottom:6px }
+.metadata:empty { display:none }
+.metadata span { display:inline-flex; align-items:center; gap:4px; min-width:0 }
+.metadata svg { width:14px; height:14px }
+.draft { color:var(--accent); font-weight:650 }
+.entry h2 { font:600 clamp(21px,3vw,26px)/1.3 var(--font-serif); letter-spacing:-.02em; margin-bottom:6px }
+.excerpt { color:var(--muted); font:17px/1.55 Georgia,serif; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.footer { clear:both; gap:0 14px; margin-top:8px; font-size:12px; color:var(--muted) }
+.tags { gap:0 16px; clear:both }
+.tags button { color:var(--accent); font-size:13px; max-width:100% }
+.tags button[aria-pressed=true],.links :is(a,button):hover,.tags button:hover,.entry h2 a:hover,.filter-reset button:hover { text-decoration:underline; text-underline-offset:4px }
+.links { gap:0 18px }
+.links button,.links a { font-size:13px }
+.text-link { color:var(--accent); font-weight:650 }
+.text-link span { font-size:18px }
+.confirm,.warning { margin:10px 0; padding:14px; border-left:3px solid var(--accent); background:var(--wash); display:grid; gap:12px; font-size:14px }
+@media(max-width:880px) {
+  .filters { flex-wrap:wrap }
+  .filters .search { flex:1 0 100% }
+  .filters select,.filters select:last-child { width:auto; flex:1 1 120px }
+  input,select { font-size:16px }
+  article { grid-template-columns:86px minmax(0,1fr) }
+  .entry { padding:22px 20px 10px }
+}
+@media(max-width:640px) {
+  .actions,.filters { gap:8px }
+  .secondary,.primary { padding:8px 12px; font-size:13px }
+  .tabs { gap:12px; margin-bottom:14px }
+  .tabs span { font-size:12px }
+  article { display:block; padding:16px 16px 8px }
+  .date { border:0; flex-direction:row; padding:0; gap:6px; letter-spacing:.06em; color:var(--accent) }
+  .date strong { font:600 13px var(--font-sans); letter-spacing:normal }
+  .entry { padding:8px 0 0 }
+  .metadata { gap:5px 10px }
+  .art { width:52px; height:52px; margin-top:-25px; margin-left:6px }
+  .excerpt { font-size:16px }
+  .links { gap:0 14px }
+  .tags { gap:0 12px }
+}
+</style>

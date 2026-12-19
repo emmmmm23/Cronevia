@@ -62,7 +62,12 @@ export async function testSharedJournals(db,asUser){
  const sticker=randomUUID(),stickerPath=`${editor}/${sticker}.png`
  await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('stickers-custom',$1)",[stickerPath])
  await db.query("INSERT INTO sticker_assets(id,user_id,storage_path,mime_type,width,height,category) VALUES($1,$2,$3,'image/png',100,100,'custom')",[sticker,editor,stickerPath])
- const decorated=await save(shared.id,changed.version,{scrapbook_layout:{version:1,pages:[{id:'page-left',elements:[{id:randomUUID(),type:'sticker',assetId:sticker,x:.5,y:.5,width:.2,aspectRatio:1,rotation:0,zIndex:0,frame:'plain'}]},{id:'page-right',elements:[]}]}})
+ const art={id:randomUUID(),type:'sticker',assetId:'builtin-stamp-travel-01.svg',variant:'builtin-mayon-01.svg',x:.36,y:.52,width:.43,aspectRatio:1,rotation:-7,zIndex:1,frame:'plain'}
+ const customArt={id:randomUUID(),type:'sticker',assetId:sticker,x:.5,y:.5,width:.2,aspectRatio:1,rotation:0,zIndex:0,frame:'plain'}
+ const design={version:1,paper:{pattern:'grid',tint:'sky',ink:'ocean',font:'serif'},pages:[{id:'page-left',elements:[customArt]},{id:'page-right',elements:[art]}]}
+ const decorated=await save(shared.id,changed.version,{scrapbook_layout:design})
+ assert.deepEqual(decorated.scrapbook_layout,design)
+ assert.deepEqual((await db.query('SELECT scrapbook_layout FROM journal_entries WHERE id=$1',[shared.id])).rows[0].scrapbook_layout,design)
  await reject("UPDATE sticker_assets SET width=150 WHERE id=$1",[sticker])
  assert.equal((await db.query("UPDATE storage.objects SET metadata='{}' WHERE name=$1 RETURNING name",[stickerPath])).rows.length,0)
  await reject('DELETE FROM sticker_assets WHERE id=$1',[sticker])

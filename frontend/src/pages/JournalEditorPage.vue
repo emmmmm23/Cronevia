@@ -5,6 +5,8 @@ import { useJournalStore } from '@/stores/journal'
 import { useAuthStore } from '@/stores/auth'
 import NotebookHeader from '@/components/shared/NotebookHeader.vue'
 import AppSheet from '@/components/shared/AppSheet.vue'
+import TripJournalImport from '@/components/journal/TripJournalImport.vue'
+import { appendBlock } from '@/components/journal/journal-tools'
 import ScrapbookNotebook from '@/components/journal/ScrapbookNotebook.vue'
 import { emptyLayout } from '@/types/scrapbook'
 import { journalLayout } from '@/services/scrapbook.service'
@@ -43,7 +45,23 @@ async function checkAccess(){
 watch(()=>[route.params.id,route.query.journal],async ([value])=>{if(value===entryId&&value)return;entryId=value as string|undefined;loading.value=false;ready.value=false;access.value=null;savedEntryId.value=entryId;version.value=undefined;conflict.value=false;draftCopy.value='';viewMode.value=!!entryId;if(!entryId){draftKey=crypto.randomUUID();title.value='';content.value='';layout.value=emptyLayout();existingPhotos.value=[];tags.value=[];trackerLinks.value=[];moodEmoji.value='';moodLabel.value='';locationName.value='';latitude.value=null;longitude.value=null;linkedTrip.value='';linkedDay.value='';linkedActivity.value='';date.value=new Date().toLocaleDateString('en-CA')}await load()})
 const savedEntryId=ref(entryId)
 let draftKey=crypto.randomUUID()
-const linkedTrip=ref(String(route.query.trip_id||'')),linkedDay=ref(String(route.query.trip_day_id||'')),linkedActivity=ref(String(route.query.itinerary_item_id||''))
+const linkedTrip=ref(''), linkedDay=ref(''), linkedActivity=ref('')
+function readTripLink() {
+  linkedTrip.value = isJournalId(route.query.trip_id) ? route.query.trip_id : ''
+  linkedDay.value = linkedTrip.value && isJournalId(route.query.trip_day_id) ? route.query.trip_day_id : ''
+  linkedActivity.value = linkedDay.value && isJournalId(route.query.itinerary_item_id) ? route.query.itinerary_item_id : ''
+}
+function unlinkTrip() {
+  if (role.value !== 'owner' || viewMode.value || saving.value) return
+  linkedTrip.value = linkedDay.value = linkedActivity.value = ''
+}
+function insertStops(block: string, heading: string, tripDate: string | null) {
+  if (role.value !== 'owner' || viewMode.value || saving.value) return
+  if (!title.value.trim()) title.value = heading.slice(0, 255)
+  if (tripDate) date.value = tripDate
+  content.value = appendBlock(content.value, block)
+  notebook.value?.writeStory()
+}
 const title=ref(''), content=ref(''), date=ref(new Date().toLocaleDateString('en-CA'))
 const trackerLinks=ref<{id:string;month:string}[]>(route.query.tracker&&/^(board|[0-9a-f-]{36})$/.test(String(route.query.tracker))?[{id:String(route.query.tracker),month:/^\d{4}-(0[1-9]|1[0-2])$/.test(String(route.query.month))?String(route.query.month):date.value.slice(0,7)}]:[])
 const tags=ref<string[]>([]), tagInput=ref(''), moodEmoji=ref(''), moodLabel=ref('')
@@ -54,7 +72,7 @@ const notebook=ref<InstanceType<typeof ScrapbookNotebook>|null>(null)
 const ready=ref(false), loading=ref(false), loadFailed=ref(false), saving=ref(false), uploadBusy=ref(false), viewMode=ref(!!entryId)
 const detailsOpen=ref(false)
 const saveError=ref(''), locationError=ref(''), locationLoading=ref(false), savedDraft=ref('')
-function snapshot() { return JSON.stringify({trackerLinks:trackerLinks.value,title:title.value,content:content.value,date:date.value,tags:tags.value,moodEmoji:moodEmoji.value,moodLabel:moodLabel.value,locationName:locationName.value,latitude:latitude.value,longitude:longitude.value,locationSource:locationSource.value,visibility:visibility.value,layout:layout.value}) }
+function snapshot() { return JSON.stringify({trip:linkedTrip.value,day:linkedDay.value,activity:linkedActivity.value,trackerLinks:trackerLinks.value,title:title.value,content:content.value,date:date.value,tags:tags.value,moodEmoji:moodEmoji.value,moodLabel:moodLabel.value,locationName:locationName.value,latitude:latitude.value,longitude:longitude.value,locationSource:locationSource.value,visibility:visibility.value,layout:layout.value}) }
 const dirty=computed(()=>ready.value && !!savedDraft.value && snapshot()!==savedDraft.value)
 const canSave=computed(()=>canEdit.value && !conflict.value && ready.value && !loadFailed.value && !saving.value && !uploadBusy.value && !!title.value.trim() && !!content.value.trim() && !!date.value)
 const dateLabel=computed(()=>new Date(date.value+'T00:00:00').toLocaleDateString('en',{weekday:'short',month:'short',day:'numeric',year:'numeric'}))
@@ -78,18 +96,21 @@ async function load() {
       locationName.value=entry.location_name || '';latitude.value=entry.latitude;longitude.value=entry.longitude
       locationSource.value=entry.location_source;visibility.value=entry.visibility
       existingPhotos.value=entry.media || []
-      layout.value=await journalLayout(loadingId,entry.scrapbook_layout)
+      const openedLayout=await journalLayout(loadingId,entry.scrapbook_layout)
       if(generation!==loadGeneration)return
+      layout.value=openedLayout
       notebook.value?.reset(layout.value)
     } else {
       const journals=await listJournals()
+      if(generation!==loadGeneration)return
       const selected=route.query.journal?journals.find(j=>isJournalId(route.query.journal)&&j.id===route.query.journal):journals.find(j=>j.role==='owner')
       if(!selected||selected.role==='viewer'){clearDenied();return}
       journalId.value=selected.id;access.value={journal_id:selected.id,role:selected.role,version:0,last_editor:''}
       visibility.value=selected.role==='editor'||selected.share_future?'shared':'private'
     }
+    if (!loadingId && role.value === 'owner') readTripLink()
     savedDraft.value=snapshot(); ready.value=true
-  } catch(e) {clearDenied();const error=e as {code?:string;response?:{status?:number}};if(error.code!=='PGRST116'&&error.response?.status!==403)saveError.value=scrapbookError(e,'load')}
+  } catch(e) {if(generation!==loadGeneration)return;clearDenied();const error=e as {code?:string;response?:{status?:number}};if(error.code!=='PGRST116'&&error.response?.status!==403)saveError.value=scrapbookError(e,'load')}
   finally {if(generation===loadGeneration)loading.value=false}
 }
 onMounted(()=>{void load();accessTimer=setInterval(checkAccess,30000);window.addEventListener('focus',checkAccess)})
@@ -97,6 +118,7 @@ onBeforeUnmount(()=>{clearInterval(accessTimer);window.removeEventListener('focu
 function cancelEdit() {
   if(!savedDraft.value) return
   const d=JSON.parse(savedDraft.value)
+  linkedTrip.value=d.trip;linkedDay.value=d.day;linkedActivity.value=d.activity
   title.value=d.title;content.value=d.content;date.value=d.date;trackerLinks.value=d.trackerLinks||[];tags.value=d.tags;moodEmoji.value=d.moodEmoji;moodLabel.value=d.moodLabel
   locationName.value=d.locationName;latitude.value=d.latitude;longitude.value=d.longitude;locationSource.value=d.locationSource;visibility.value=d.visibility
   layout.value=d.layout;notebook.value?.reset(d.layout);viewMode.value=!!savedEntryId.value;saveError.value=''
@@ -240,8 +262,13 @@ const moodCategories: MoodCategory[] = [
 <template>
   <main class="journal-desk">
     <NotebookHeader :back-to="backTo" back-label="Journal" :read-only="!canEdit" :status="loading?'Opening…':!ready?'Couldn’t load':saving?'Saving…':uploadBusy?'Uploading…':dirty?'Unsaved changes':savedEntryId?'All changes saved':'New entry'" save-label="Save entry" edit-label="Edit journal" :view-mode="viewMode" :ready="ready" :disabled="!canSave" :busy="saving || uploadBusy" @save="handleSave" @edit="canEdit && (viewMode=false)" @cancel="cancelEdit" @details="detailsOpen=true" />
-    <p class="compact-date" v-if="ready">{{dateLabel}}<span v-if="role"> · {{role}}<template v-if="access?.last_editor"> · Last edited by {{access.last_editor}}</template></span></p>
-    <div v-if="ready && role==='owner'" class="entry-share"><button @click="openSharing">Share journal</button></div>
+    <div v-if="ready" class="entry-context">
+      <p class="compact-date">{{dateLabel}}<span v-if="role"> · {{role}}<template v-if="access?.last_editor"> · Last edited by {{access.last_editor}}</template></span></p>
+    <div v-if="role==='owner'" class="entry-share"><button @click="openSharing">Share journal</button></div>
+    </div>
+    <TripJournalImport v-if="ready && role==='owner' && linkedTrip" :key="linkedTrip + linkedDay + linkedActivity"
+      :trip="linkedTrip" :day="linkedDay" :activity="linkedActivity" :editable="!viewMode && !saving"
+      :shared="visibility==='shared'" @insert="insertStops" @unlink="unlinkTrip" />
     <JournalSharing v-if="sharingJournal" v-model="sharingOpen" :journal="sharingJournal" />
     <div v-if="ready&&trackerLinks.length" class="journal-tracker-links"><span>✧ Live links · your tracker records stay in your notebook</span><div v-for="(link,i) in trackerLinks" :key="link.id"><RouterLink :to="{path:link.id==='board'?'/trackers':'/trackers/'+link.id,query:{month:link.month,...(link.id==='board'?{view:'board'}:{})}}">{{link.id==='board'?'Open monthly tracker board':'Open linked tracker'}} · {{link.month}} ↗</RouterLink><button v-if="!viewMode" :disabled="saving" aria-label="Remove tracker link from journal" @click="trackerLinks.splice(i,1)">×</button></div></div>
     <AppSheet v-model="detailsOpen" title="Entry details"><div class="details-fields">
@@ -280,4 +307,7 @@ const moodCategories: MoodCategory[] = [
 
 <style scoped>.entry-share{max-width:1320px;margin:0 auto 16px;display:flex;justify-content:flex-end}.entry-share button{min-height:44px;padding:10px 16px;font-size:14px;border:1px solid #d7c7b3;border-radius:5px;background:#fdfaf5;color:#704624}.entry-share button:focus-visible{outline:2px solid #a6773f;outline-offset:3px}</style>
 
-<style scoped>.compact-date{overflow-wrap:anywhere}</style>
+<style scoped>.entry-context,.trip-actions{display:flex;align-items:center;gap:12px;max-width:1020px;margin:0 auto 12px}
+.entry-context .entry-share{margin:0 0 0 auto;flex:none}
+.compact-date{overflow-wrap:anywhere;margin:0;color:#685843;text-align:left}
+@media(max-width:959px){.entry-context{max-width:700px}.entry-context .entry-share button{padding:6px 10px;font-size:13px}.entry-context .compact-date{display:block;font-size:12px;letter-spacing:normal}.compact-date span{display:none}}</style>

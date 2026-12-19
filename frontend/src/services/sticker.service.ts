@@ -3,6 +3,7 @@
  * Handles all Supabase operations for sticker assets and placements
  */
 import { supabase } from '@/lib/supabase'
+import { builtinCatalog } from './sticker-catalog'
 import type { StickerAsset, StickerPlacement, StickerLayout, StickerUploadValidation } from '@/types/sticker.types'
 
 /**
@@ -27,31 +28,19 @@ export async function requireUser() {
  * Fetch built-in sticker assets from public directory
  * Returns assets with local URLs (no Supabase required)
  */
-export async function fetchBuiltinAssets(): Promise<Array<StickerAsset & { url: string }>> {
-  // Built-in stickers are in public/stickers-builtin/ and available immediately
-  const builtinStickers = [
-    { path: 'heart-01.svg', category: 'hearts', name: 'Heart 1' },
-    { path: 'heart-02.svg', category: 'hearts', name: 'Heart 2' },
-    { path: 'star-01.svg', category: 'stars', name: 'Star 1' },
-    { path: 'star-02.svg', category: 'stars', name: 'Star 2' },
-    { path: 'flower-01.svg', category: 'flowers', name: 'Flower 1' },
-    { path: 'flower-02.svg', category: 'flowers', name: 'Flower 2' },
-    { path: 'tape-01.svg', category: 'tape', name: 'Washi Tape 1' },
-    { path: 'tape-02.svg', category: 'tape', name: 'Washi Tape 2' },
-    { path: 'leaf-01.svg', category: 'leaves', name: 'Leaf 1' },
-    { path: 'stamp-travel-01.svg', category: 'travel', name: 'Travel Stamp' },
-    { path: 'doodle-abstract-01.svg', category: 'doodles', name: 'Doodle 1' },
-    { path: 'doodle-abstract-02.svg', category: 'doodles', name: 'Doodle 2' },
-  ]
-
-  return builtinStickers.map((sticker) => ({
-    id: `builtin-${sticker.path}`,
+export async function fetchBuiltinAssets(includeVariants = false) {
+  // Legacy placement tables only support the original sticker IDs.
+  return builtinCatalog.filter(s => includeVariants || !s.fallback).map(sticker => ({
+    id: sticker.id,
     user_id: null,
     storage_path: sticker.path,
     mime_type: 'image/svg+xml',
     width: 100,
-    height: 100,
+    height: sticker.height,
     category: sticker.category,
+    group: sticker.group,
+    name: sticker.name,
+    keywords: sticker.keywords,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     url: `/stickers-builtin/${sticker.path}`

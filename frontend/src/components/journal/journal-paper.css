@@ -1,0 +1,59 @@
+/* Shared by the small stationery samples and the spread in both reading and writing mode. */
+.paper-tint-cream { --paper-tint: #fcf8ec }
+.paper-tint-rose { --paper-tint: #f8e4df }
+.paper-tint-sage { --paper-tint: #e6eddf }
+.paper-tint-sky { --paper-tint: #e2eef5 }
+.paper-tint-lilac { --paper-tint: #eee6f4 }
+.paper-ink-sepia { --paper-ink: #5c402d }
+.paper-ink-berry { --paper-ink: #782b49 }
+.paper-ink-pine { --paper-ink: #254e40 }
+.paper-ink-ocean { --paper-ink: #254967 }
+.paper-ink-graphite { --paper-ink: #39373d }
+.paper-font-serif { --paper-face: 'Crimson Text', Georgia, serif }
+.paper-font-script { --paper-face: 'Caveat', 'Segoe Print', cursive }
+.paper-font-mono { --paper-face: 'Courier New', monospace }
+.paper-font-sans { --paper-face: 'Inter', system-ui, sans-serif }
+.paper-pattern-grid {
+  --paper-mark: linear-gradient(to right, var(--paper-line, #6653411c) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-line, #6653411c) 1px, transparent 1px);
+}
+.paper-pattern-dots {
+  --paper-mark: radial-gradient(var(--paper-dot, #66534148) .8px, transparent 1px);
+}
+.paper-pattern-ruled {
+  --paper-rule: linear-gradient(to top, var(--paper-line, #66534124) 1px, transparent 1px);
+}
+
+.scrapbook .spread.custom-paper .paper,
+.paper-designer .paper-sample {
+  background-color: var(--paper-tint);
+  background-image: var(--paper-mark, none);
+  background-size: var(--paper-spacing, 19px) var(--paper-spacing, 19px);
+}
+.paper-designer .pattern-sample {
+  background-image: var(--paper-mark, var(--paper-rule, none));
+  background-size: var(--paper-spacing) var(--paper-spacing);
+}
+.scrapbook .spread.custom-paper .writing :is(h1, .story, .caption, textarea) {
+  font-family: var(--paper-face);
+  color: var(--paper-ink);
+}
+.scrapbook .spread.custom-paper .writing :is(.eyebrow, .empty-keepsakes, .empty-keepsakes button),
+.scrapbook .spread.custom-paper .writing textarea::placeholder {
+  color: color-mix(in srgb, var(--paper-ink) 86%, var(--paper-tint));
+}
+/* One rule per line of text, including on small screens with a different line height. */
+.scrapbook .spread.custom-paper .writing :is(.story, textarea:not(.title)),
+.paper-designer .paper-sample p {
+  background: var(--paper-rule, none) 0 0 / 100% 1lh local;
+}
+.scrapbook .spread.paper-pattern-ruled .paper.right::before {
+  content: '';
+  position: absolute;
+  inset: 24% 10% 10%;
+  pointer-events: none;
+  background: var(--paper-rule) 0 0 / 100% 7.56cqw;
+}
+@media (max-width: 959px) {
+  .scrapbook .spread.paper-pattern-ruled .paper.right::before { background-size: 100% 30.6px }
+}

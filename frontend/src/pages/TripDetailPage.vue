@@ -10,6 +10,8 @@ import AppSheet from '@/components/shared/AppSheet.vue'
 import {destinationFields} from '@/types/destination'
 import TripBasicsForm,{type TripDraft} from '@/components/trips/TripBasicsForm.vue'
 import FolderItinerary from '@/components/trips/FolderItinerary.vue'
+import TripDayTemplate from '@/components/trips/TripDayTemplate.vue'
+import type { DraftStop } from '@/composables/itineraryDays'
 import DestinationPicker from '@/components/trips/DestinationPicker.vue'
 import type {DestinationFields} from '@/types/destination'
 import TripMap from '@/components/trips/TripMap.vue'
@@ -52,7 +54,9 @@ const photoOpen=ref(false),photoDrafts=ref<{id:string;file:File;url:string}[]>([
 const normalDays=computed(()=>days.value.filter(d=>!d.is_ideas).sort((a,b)=>a.day_number-b.day_number)),ideasDay=computed(()=>days.value.find(d=>d.is_ideas))
 const clock=computed(()=>localClock(trip.value?.timezone,now.value)),todayDay=computed(()=>normalDays.value.find(d=>d.date===clock.value.date))
 const currentDay=computed(()=>tab.value==='ideas'?ideasDay.value:tab.value==='today'?todayDay.value:normalDays.value.find(d=>d.id===activeDay.value))
-const allDirty=computed(()=>busy.value||photoBusy.value||prepDirty.value||activityDirty.value||detailsDirty.value||photoDrafts.value.length>0||!!namingDay.value&&dayTitle.value!==dayTitleBaseline.value)
+const templateDate = ref<string | null>(null)
+const templateDirty = ref(false)
+const allDirty=computed(()=>busy.value||photoBusy.value||prepDirty.value||activityDirty.value||detailsDirty.value||templateDirty.value||photoDrafts.value.length>0||!!namingDay.value&&dayTitle.value!==dayTitleBaseline.value)
 let timer:ReturnType<typeof setInterval>|undefined
 onMounted(async()=>{await refresh();if(trip.value){if(route.query.edit)openDetails();if(route.query.cover)photoOpen.value=true;if(route.query.discover&&discoveryHandoff.value){const pending=discoveryHandoff.value;discoveryHandoff.value=null;if(pending.place)openRecommended(pending.place,pending.date);if(pending.visits)reviewPlan.value=pending.visits}}timer=setInterval(()=>now.value=new Date(),30000)})
 onBeforeUnmount(()=>{clearInterval(timer);photoDrafts.value.forEach(p=>URL.revokeObjectURL(p.url))})
@@ -60,8 +64,43 @@ async function refresh(){try{const plan=await loadPlan(id);trip.value=plan.trip;
 async function loadLinks(){try{[memories.value,journals.value]=await Promise.all([allRecords<Memory>('memories',{trip_id:id}),allRecords<JournalEntry>('journal',{trip_id:id})]);linksError.value=''}catch{linksError.value='Linked keepsakes couldn’t load. Try again.'}}
 async function run(action:()=>Promise<void>,success='Changes saved'){if(busy.value)return;busy.value=true;error.value='';try{await action();message.value=success}catch(e){console.warn('[trip change]',e);error.value='That change couldn’t be saved. Your plan is still here; please retry.'}finally{busy.value=false}}
 let activityScroll=0
+function openTemplate() {
+  if (busy.value) return
+  const used = new Set(items.value.map(item => item.trip_day_id))
+  const dates = normalDays.value.filter(day => day.date)
+  templateDate.value = dates.find(day => !used.has(day.id))?.date || dates[0]?.date || ''
+  error.value = ''
+}
+async function saveTemplateStop(date: string, row: DraftStop) {
+  const result = await savePlace(id, row.id, date, {
+    title: row.title.trim(), item_type: row.item_type, status: 'planned',
+    scheduled_time: row.scheduled_time || null, end_time: row.end_time || null, end_day_offset: 0,
+  })
+  days.value = [...days.value.filter(day => day.id !== result.day.id), result.day]
+  items.value = [...items.value.filter(item => item.id !== result.item.id), result.item]
+}
+function closeTemplate(saved: number) {
+  templateDate.value = null
+  templateDirty.value = false
+  if (saved) message.value = saved + (saved === 1 ? ' stop added' : ' stops added')
+}
+async function toggleCompleted(item: ItineraryItem) {
+  if (item.status !== 'planned' && item.status !== 'visited') return
+  const status = item.status === 'visited' ? 'planned' : 'visited'
+  await run(async () => {
+    // Patch just the status to preserve legacy pins, unscheduled days and the user's ordering.
+    await api.patch('/trips/' + id + '/days/' + item.trip_day_id + '/itinerary/' + item.id, { status })
+    item.status = status
+  }, status === 'visited' ? 'Stop completed' : 'Stop marked as planned')
+}
 function restoreActivityScroll(){void nextTick(()=>requestAnimationFrame(()=>window.scrollTo({top:activityScroll,behavior:'instant'})))}
 function openPlace(date=''){openActivity();activityDate.value=date;activityDateBaseline.value=date}
+function editStop(item: ItineraryItem, field?: 'date' | 'time') {
+  openActivity(item)
+  if (field) void nextTick(() => requestAnimationFrame(() => {
+    if (activityOpen.value) document.querySelector<HTMLInputElement>('#place-form input[type=' + field + ']')?.focus()
+  }))
+}
 function updatePlace(name:string,pin:DestinationFields){Object.assign(activityDraft.value,{place_provider:null,provider_place_id:null,location_name:name,latitude:pin.destination_latitude,longitude:pin.destination_longitude,location_source:pin.destination_source,location_id:null,location:null})}
 function openActivity(item?:ItineraryItem,targetDay?:string){recommendation.value=null;activityScroll=window.scrollY;activityId.value=item?.id||crypto.randomUUID();activityDay.value=item?.trip_day_id||targetDay||currentDay.value?.id||'';activityDraft.value=item?{...item,end_time:item.end_time||'',end_day_offset:item.end_day_offset||0,item_type:item.item_type||item.category||'activity'}:{end_time:'',end_day_offset:0,item_type:'activity',title:'',description:'',scheduled_time:'',duration_minutes:null,location_name:'',time_label:'',booking_reference:'',status:'planned'};activityDate.value=days.value.find(d=>d.id===activityDay.value)?.date||'';activityDateBaseline.value=activityDate.value;activityBaseline.value=JSON.stringify(activityDraft.value);sheetError.value='';activityOpen.value=true}
 function closeActivity(value:boolean){if(busy.value)return;if(!value&&activityDirty.value&&!confirm('Discard these activity changes?'))return;activityOpen.value=value;if(!value)restoreActivityScroll()}
@@ -105,7 +144,11 @@ onMounted(()=>window.addEventListener('beforeunload',preventUnload));onBeforeUnm
  <template v-if="trip"><header class="folder-heading"><img v-if="trip.cover_image_path" :src="trip.cover_image_path" alt="Trip cover" class="folder-cover" /><div class="folder-heading-row"><div><p class="eyebrow">Your travel folder</p><h1><button @click="openDetails" aria-label="Edit trip name">{{trip.title}}</button></h1><p v-if="trip.destination" class="muted">{{trip.destination}}</p></div><button class="primary" :disabled="busy" @click="openPlace()">＋ Add place</button></div><details class="folder-details"><summary>Trip details & photos</summary><div class="actions"><button @click="openDetails">Edit trip details</button><button @click="photoOpen=true">Change cover</button></div></details></header>
  <nav class="planner-tabs" aria-label="Trip workspace"><button v-for="t in [{id:'itinerary',label:'Itinerary'},{id:'map',label:'Map'},{id:'prepare',label:'Prepare'},{id:'keepsakes',label:'Keepsakes'}]" :key="t.id" :aria-pressed="tab===t.id" @click="tab=t.id">{{t.label}}<span v-if="t.id==='prepare'&&prepDirty" aria-label="unsaved">•</span></button></nav>
  <div class="planner-columns"><div class="main-plan">
- <FolderItinerary v-if="tab==='itinerary'" :days="days" :items="items" :busy="busy" @add="openPlace" @edit="openActivity($event)" @options="openMenu" @reorder="reorderFlexible" />
+ <FolderItinerary v-if="tab==='itinerary'" :trip-id="id" :days="days" :items="items" :busy="busy"
+   @add="openPlace" @edit="editStop" @options="openMenu" @reorder="reorderFlexible"
+   @template="openTemplate" @toggle="toggleCompleted" />
+ <TripDayTemplate v-if="templateDate !== null" :initial-date="templateDate" :days="days" :items="items"
+   :save-stop="saveTemplateStop" @busy="busy=$event" @dirty="templateDirty=$event" @close="closeTemplate" />
  <section v-show="tab==='map'" class="discovery-entry"><label>Planning day<select v-model="activeDay"><option value="">Unscheduled</option><option v-for="d in normalDays" :key="d.id" :value="d.id">{{d.date||'Unscheduled'}} · {{d.title||dayLabel(d)}}</option></select></label><DestinationPicker field-label="Explore the Philippines" :destination="exploreName" :location="explorePin" :items="items" :days="days" :date="currentDay?.date||''" :timezone="trip?.timezone||'Asia/Manila'" :save-plan="saveSuggestions" @change="(name,pin)=>{exploreName=name;explorePin=pin}" @recommend="openRecommended" /></section><TripMap v-if="tab==='map'" :trip="trip" :items="items" @edit-destination="openDetails" @edit="openActivity($event)" />
  <section v-if="tab==='prepare'" class="prepare-area"><div class="section-heading"><div><p class="eyebrow">Before you go</p><h2>A few things to remember.</h2></div><button class="primary" :disabled="busy||!prepDirty" @click="savePrep">Save preparation</button></div><progress class="prep-progress" :value="prep.filter(p=>p.done).length" :max="prep.length||1" aria-label="Preparation complete" /><p class="muted">{{prep.filter(p=>p.done).length}} of {{prep.length}} ready. Changes stay here until you save.</p><div v-if="!prep.length" class="empty"><h3>Travel a little lighter.</h3><p>Start with four practical reminders, then make this list your own.</p><button @click="starterPrep">Use starter checklist</button></div><section v-for="category in categories.filter(c=>prep.some(p=>p.category===c.id))" :key="category.id" class="prep-group"><h3>{{category.label}}</h3><div v-for="item in prep.filter(p=>p.category===category.id)" :key="item.id" class="prep-row"><label class="check-label"><input v-model="item.done" type="checkbox" :disabled="busy" /><span :class="{checked:item.done}">{{item.title}}</span></label><button :aria-label="'Remove '+item.title" @click="prep=prep.filter(p=>p.id!==item.id)" :disabled="busy">×</button></div></section><form class="paper-card prep-add" @submit.prevent="addPrep"><label>New preparation item<input v-model="prepTitle" maxlength="300" placeholder="One less thing to forget" :disabled="busy" /></label><label>Category<select v-model="prepCategory" :disabled="busy"><option v-for="c in categories" :key="c.id" :value="c.id">{{c.label}}</option></select></label><button :disabled="busy||!prepTitle.trim()||prep.length>=200">Add to checklist</button></form></section>
  <section v-if="tab==='keepsakes'"><div class="section-heading"><div><p class="eyebrow">The journey, remembered</p><h2>Moments & reflections.</h2></div></div><div class="actions"><RouterLink :to="{path:'/memories/new',query:{trip_id:id}}" class="button primary">Create memory</RouterLink><RouterLink :to="{path:'/journal/new',query:{trip_id:id}}" class="button">Write in journal</RouterLink><button @click="photoOpen=true">Trip photos</button></div><p v-if="linksError" class="notice" role="alert">{{linksError}} <button @click="loadLinks">Retry links</button></p><div class="linked-grid"><RouterLink v-for="m in memories" :key="m.id" :to="'/memories/'+m.id" class="paper-card"><img v-if="m.media?.[0]" :src="m.media[0].file_path" :alt="m.title" loading="lazy" /><span class="eyebrow">Memory · {{m.memory_date}}</span><h3>{{m.title}}</h3></RouterLink><RouterLink v-for="j in journals" :key="j.id" :to="'/journal/'+j.id" class="paper-card"><span class="eyebrow">Journal · {{j.entry_date}}</span><h3>{{j.title}}</h3><p class="muted">{{j.content.slice(0,160)}}</p></RouterLink></div><p v-if="!memories.length&&!journals.length&&!linksError" class="empty">The itinerary is your plan. Keep the moments that actually happen here.</p></section>

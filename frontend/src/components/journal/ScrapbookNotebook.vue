@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import PaperDesigner from './PaperDesigner.vue'
+import SketchSticker from './SketchSticker.vue'
+import JournalTools from './JournalTools.vue'
+import { starterArt, type Starter } from './journal-tools'
+import { builtinArtwork, builtinPlacement } from '@/services/sticker-catalog'
+import { paperClasses, type PaperStyle } from '@/types/scrapbook'
 import { useMediaQuery } from '@vueuse/core'
 import AppSheet from '@/components/shared/AppSheet.vue'
 import { useEditingViewport } from '@/composables/useEditingViewport'
@@ -33,6 +39,50 @@ function startDecorating(){decorate.value=true;if(!wideTools.value)openTools()}
 const showHelp = ref(false)
 const tab = ref('library'), assetError = ref(''), photoError = ref('')
 const builtins = ref<Awaited<ReturnType<typeof fetchBuiltinAssets>>>([])
+const paperOpen = ref(false), sketchOpen = ref(false)
+const search = ref(''), group = ref('All')
+const favorites = ref<string[]>([])
+const favoriteKey = computed(() => 'cronevia:favorite-stickers:' + (props.userId || 'guest'))
+watch(favoriteKey, key => {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(key) || '[]')
+    favorites.value = Array.isArray(list) ? list.filter(id => typeof id === 'string' && id.startsWith('builtin-')) : []
+  } catch { favorites.value = [] }
+}, { immediate: true })
+const groups = computed(() => ['All', 'Favorites', ...new Set(builtins.value.map(a=>a.group))])
+const visibleStickers = computed(() => {
+  const words = search.value.trim().toLowerCase().split(/\s+/)
+  return builtins.value.filter(a => {
+    if (group.value === 'Favorites' ? !favorites.value.includes(a.id) : group.value !== 'All' && group.value !== a.group) return false
+    const terms = [a.name, a.group, a.keywords, a.storage_path].join(' ').toLowerCase()
+    return words.every(word => terms.includes(word))
+  })
+})
+const selectedArt = computed(() => selected.value && builtins.value.find(a => a.id === builtinArtwork(selected.value!)))
+function toggleFavorite() {
+  const id = selectedArt.value?.id
+  if (!id) return
+  favorites.value = favorites.value.includes(id) ? favorites.value.filter(x => x !== id) : [...favorites.value, id]
+  try { localStorage.setItem(favoriteKey.value, JSON.stringify(favorites.value)) } catch { /* Keep favorites for this session. */ }
+}
+function setPaper(style?: PaperStyle) {
+  if (props.disabled || props.viewMode) return
+  if (style) layout.value.paper = style
+  else delete layout.value.paper
+  commit()
+}
+function applyDesign(starter: Starter) {
+  if (props.disabled || props.viewMode) return
+  const right = layout.value.pages[1]
+  if (!right.elements.length) right.elements = starterArt(starter)
+  setPaper(starter.paper)
+}
+function writeStory() {
+  decorate.value = false
+  selectedId.value = null
+  activePage.value = 'page-left'
+  libraryOpen.value = false
+}
 const custom = ref<Awaited<ReturnType<typeof fetchUserAssets>>>([])
 const urls = ref<Record<string,string>>({})
 const history = ref<ScrapbookLayout[]>([clone(layout.value)]), cursor = ref(0)
@@ -61,7 +111,11 @@ function commit() {
 watch(() => props.modelValue, value => {
   if (JSON.stringify(value) !== JSON.stringify(layout.value)) reset(value)
 }, { deep: true })
-watch(() => props.viewMode, () => { decorate.value = false; selectedId.value = null })
+watch(() => props.viewMode, () => {
+  decorate.value = false
+  selectedId.value = null
+  libraryOpen.value = paperOpen.value = sketchOpen.value = false
+})
 watch(() => props.media, media => { for (const m of media) urls.value[m.id] = m.file_path }, { immediate: true })
 watch(()=>props.media,()=>{if(props.resource==='journal')void loadReferenced()})
 async function loadReferenced(){
@@ -70,7 +124,7 @@ async function loadReferenced(){
 onMounted(async () => {
   observer = new ResizeObserver(entries => { const visible=entries.find(e=>e.contentRect.width>0);if (visible) sheetWidth.value = visible.contentRect.width })
   sheetRefs.forEach(el => observer!.observe(el))
-  builtins.value = await fetchBuiltinAssets()
+  builtins.value = await fetchBuiltinAssets(true)
   builtins.value.forEach(a => urls.value[a.id] = a.url)
   await loadCustom()
   if(props.resource==='journal')await loadReferenced()
@@ -89,11 +143,14 @@ function markSaved() { baseline = JSON.stringify(layout.value); emit('dirty-chan
 function undo() { if (!props.disabled && canUndo.value) { layout.value = clone(history.value[--cursor.value]); selectedId.value = null; publish() } }
 function redo() { if (!props.disabled && canRedo.value) { layout.value = clone(history.value[++cursor.value]); selectedId.value = null; publish() } }
 function add(type: 'sticker' | 'photo', assetId: string, ratio = 1) {
-  if (props.disabled) return
+  if (props.disabled || props.viewMode) return false
   const page = layout.value.pages.find(p => p.id === activePage.value)!
-  if (page.elements.length >= 100) { photoError.value = 'This page has reached 100 decorations.'; return }
-  const e = constrainElement({ id: crypto.randomUUID(), type, assetId, x: .55, y: .55, width: type === 'photo' ? .38 : .2, aspectRatio: ratio, rotation: type === 'photo' ? -5 : 0, zIndex: Math.max(-1,...page.elements.map(e=>e.zIndex))+1, frame: 'plain' })
+  if (page.elements.length >= 100) { photoError.value = 'This page has reached 100 decorations.'; return false }
+  photoError.value = ''
+  const spot = page.elements.length % 6
+  const e = constrainElement({ id: crypto.randomUUID(), type, ...builtinPlacement(assetId), x: [.55,.3,.72,.32,.5,.68][spot], y: [.55,.32,.33,.69,.42,.72][spot], width: type === 'photo' ? .38 : .2, aspectRatio: Math.min(10, Math.max(.1, ratio || 1)), rotation: type === 'photo' ? -5 : 0, zIndex: Math.max(-1,...page.elements.map(e=>e.zIndex))+1, frame: 'plain' })
   page.elements.push(e); selectedId.value = e.id; commit();if(!wideTools.value)libraryOpen.value=false
+  return true
 }
 function change(updates: Partial<ScrapbookElement>) {
   if (props.disabled) return
@@ -203,20 +260,32 @@ async function prepareSave(entryId: string) {
   if (layout.value.pages.some(p => p.elements.some(e => e.assetId.startsWith('pending:')))) throw new Error('An upload failed. Retry it or remove its placement before saving.')
   return clone(validateScrapbook(layout.value))
 }
-async function chooseSticker(event: Event) {
+function chooseSticker(event: Event) {
   if (props.disabled) return
   const input = event.target as HTMLInputElement, file = input.files?.[0]; if (!file) return
   input.value = ''
+  void insertSticker(file)
+}
+function acceptSketch(file: File) {
+  sketchOpen.value = false
+  void insertSticker(file)
+}
+async function insertSticker(file: File) {
+  if (props.disabled || props.viewMode) return
+  decorate.value = true
   if (!['image/png','image/webp'].includes(file.type) || file.size > 5*1024*1024) {
     assetError.value = 'Choose a transparent PNG or WebP under 5 MB.'; return
   }
   const id = 'pending:' + crypto.randomUUID(), url = URL.createObjectURL(file)
   const image = new Image(); image.src = url
   try { await image.decode() } catch { URL.revokeObjectURL(url); assetError.value = 'This image couldn’t be opened. Please choose another file.'; return }
+  if (!add('sticker', id, image.naturalWidth / image.naturalHeight)) {
+    URL.revokeObjectURL(url)
+    return
+  }
   pending.value[id] = {file,url,type:'sticker',status:'pending'}
   urls.value[id] = url
   custom.value.unshift({id,user_id:props.userId || null,storage_path:file.name,mime_type:file.type,width:image.naturalWidth,height:image.naturalHeight,category:'custom',created_at:new Date().toISOString(),url})
-  add('sticker',id,Math.max(.1,Math.min(10,image.naturalWidth/image.naturalHeight)))
   assetError.value = ''
   void uploadOne(id, props.entryId || '')
 }
@@ -226,9 +295,9 @@ async function placeMedia(m: Media) {
   catch { photoError.value = 'This photo could not be loaded. Reload the notebook to refresh its private link.' }
 }
 function style(e: ScrapbookElement) { return { left: `${e.x*100}%`,top:`${e.y*100}%`,width:`${e.width*100}%`,aspectRatio:String(e.aspectRatio),transform:`translate(-50%,-50%) rotate(${e.rotation}deg)`,zIndex:e.zIndex } }
-function src(e: ScrapbookElement) { return urls.value[e.assetId] || (e.assetId.startsWith('builtin-') ? `/stickers-builtin/${e.assetId.slice(8)}` : '') }
+function src(e: ScrapbookElement) { return urls.value[builtinArtwork(e)] || '' }
 onBeforeUnmount(() => { observer?.disconnect(); new Set(Object.values(urls.value).filter(u => u.startsWith('blob:'))).forEach(URL.revokeObjectURL) })
-defineExpose({ prepareSave, markSaved, reset })
+defineExpose({ prepareSave, markSaved, reset, writeStory })
 </script>
 
 
@@ -240,13 +309,28 @@ defineExpose({ prepareSave, markSaved, reset })
         <button :disabled="disabled" :aria-pressed="!decorate" @click="decorate=false;selectedId=null">Write</button>
         <button :disabled="disabled" :aria-pressed="decorate" @click="startDecorating">Decorate</button>
       </div>
-      <span class="mode-note">{{decorate ? 'Make this page your own.' : 'A moment to slow down.'}}</span>
+      <div class="creative-tools">
+        <JournalTools v-if="resource==='journal' && !decorate" :title="title" :text="text" :disabled="disabled"
+          :has-artwork="!!layout.pages[1].elements.length" @update:text="emit('update:text',$event)"
+          @update:title="emit('update:title',$event)" @design="applyDesign" @write="writeStory" />
+        <button :disabled="disabled" @click="paperOpen=true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h9l4 4v12H4zM12 2v5h5M7 10h7m-7 4h7"/></svg>Paper
+        </button>
+        <button :disabled="disabled" @click="sketchOpen=true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13 10-10q2-2 4 0t0 4L7 17l-5 1zM12 5l4 4M3 13l4 4"/></svg>Draw &amp; label
+        </button>
+      </div>
       <div class="bench-actions">
         <template v-if="decorate"><button class="icon-button" aria-label="Undo" :disabled="!canUndo || disabled" @click="undo">↶</button><button class="icon-button" aria-label="Redo" :disabled="!canRedo || disabled" @click="redo">↷</button></template>
         <label class="upload-button photo-upload"><span aria-hidden="true">＋</span> Add photo<input aria-label="Upload photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="disabled" multiple @change="choosePhoto" /></label>
         <button class="icon-button help-button" aria-label="Keyboard help" :aria-expanded="showHelp" @click="showHelp=!showHelp">?</button>
       </div>
     </div>
+    <AppSheet v-if="paperOpen && !viewMode" v-model="paperOpen" title="Paper & ink">
+      <PaperDesigner :model-value="layout.paper" :disabled="disabled" @update:model-value="setPaper" />
+      <template #footer><button class="paper-done" @click="paperOpen=false">Done</button></template>
+    </AppSheet>
+    <SketchSticker v-if="sketchOpen && !viewMode" :disabled="disabled" @close="sketchOpen=false" @create="acceptSketch" />
     <div v-if="decorate && !viewMode" class="compact-decoration-actions"><button @click="openTools()">Stickers</button><button v-if="selected" class="selection-button" @click="openTools('selection')">Adjust {{selected.type}}</button><button aria-label="Undo" :disabled="!canUndo || disabled" @click="undo">↶</button><button aria-label="Redo" :disabled="!canRedo || disabled" @click="redo">↷</button></div>
     <div v-if="showHelp && !viewMode" class="keyboard-help">
       <strong>A few helpful shortcuts</strong>
@@ -257,7 +341,7 @@ defineExpose({ prepareSave, markSaved, reset })
     <p v-if="photoError" class="friendly-notice" role="alert">{{photoError}}</p>
     <div class="workspace" :class="{'with-tools':decorate && !viewMode}">
       <div class="book-area">
-        <div class="spread" :class="{decorating:decorate && !viewMode}" :style="{'--sheet-scale':sheetWidth/600}">
+        <div class="spread" :class="[paperClasses(layout.paper), {decorating:decorate && !viewMode}]" :style="{'--sheet-scale':sheetWidth/600}">
           <article v-for="(page,index) in layout.pages" :key="page.id" :id="page.id" class="paper" :class="{active:decorate && activePage===page.id,current:activePage===page.id,right:index===1}" :aria-label="index===0?'Left notebook page':'Right notebook page'" @pointerdown.self="activePage=page.id;selectedId=null">
             <div class="writing" @pointerdown="activePage=page.id;selectedId=null">
               <template v-if="index===0">
@@ -276,7 +360,7 @@ defineExpose({ prepareSave, markSaved, reset })
             <span class="page-number" aria-hidden="true">{{index===0?'01':'02'}}</span>
             <div :ref="el=>sheetRef(page.id,el)" class="decoration-layer" @pointerdown.self="activePage=page.id;selectedId=null">
               <div v-for="e in page.elements" :key="e.id" class="decoration" :class="[{selected:decorate && selectedId===e.id,photo:e.type==='photo'},e.type==='photo'?'frame-'+e.frame:'']" :style="style(e)" :tabindex="decorate && !viewMode?0:undefined" :role="decorate && !viewMode?'button':undefined" :aria-label="e.type+' decoration'" @focus="selectedId=e.id;activePage=page.id" @pointerdown="startGesture($event,e,page.id)" @pointermove="moveGesture" @pointerup="endGesture" @pointercancel="endGesture" @lostpointercapture="endGesture">
-                <div class="asset-surface"><img v-if="src(e)" :src="src(e)" :alt="e.type==='photo'?'Placed photo':'Placed sticker'" draggable="false" /><span v-else class="unavailable">Image unavailable</span></div>
+                <div class="asset-surface"><img v-if="src(e)" :src="src(e)" :alt="e.type==='photo'?'Placed photo':builtins.find(a=>a.id===builtinArtwork(e))?.name || 'Placed sticker'" draggable="false" /><span v-else class="unavailable">Image unavailable</span></div>
                 <template v-if="decorate && selectedId===e.id && !viewMode"><button class="handle resize" aria-label="Resize decoration" @pointerdown.stop="startGesture($event,e,page.id,'resize')">↔</button><button class="handle rotate" aria-label="Rotate decoration" @pointerdown.stop="startGesture($event,e,page.id,'rotate')">↻</button></template>
                 <span v-if="pending[e.assetId] && !viewMode" class="placement-status">{{pending[e.assetId].status==='failed'?'Retry needed':pending[e.assetId].status==='pending'?'Ready to save':'Uploading…'}}</span>
               </div>
@@ -292,7 +376,19 @@ defineExpose({ prepareSave, markSaved, reset })
         </div>
         <div v-show="wideTools || panelSection==='library'" class="library">
           <div role="tablist" aria-label="Sticker library"><button role="tab" :aria-selected="tab==='library'" @click="tab='library'">Library</button><button role="tab" :aria-selected="tab==='custom'" @click="tab='custom'">My stickers</button><button role="tab" :aria-selected="tab==='photos'" @click="tab='photos'">Photos</button></div>
-          <template v-if="tab==='library'"><p class="library-hint">Pick a little something for your page.</p><div class="thumbnails"><button v-for="a in builtins" :key="a.id" :disabled="disabled" :aria-label="'Add '+a.storage_path" @click="add('sticker',a.id,a.width/a.height)"><img :src="a.url" :alt="a.storage_path.replace('.svg','').replace(/-/g,' ')" /></button></div></template>
+          <template v-if="tab==='library'">
+            <div class="sticker-filters">
+              <input type="search" aria-label="Search stickers" placeholder="Find a sticker" v-model="search"/>
+              <select aria-label="Sticker category" v-model="group"><option v-for="g in groups" :key="g">{{g}}</option></select>
+            </div>
+            <div class="thumbnails sticker-grid">
+              <button v-for="a in visibleStickers" :key="a.id" :disabled="disabled" :title="a.name"
+                :aria-label="'Add '+a.name" @click="add('sticker',a.id,a.width/a.height)">
+                <img :src="a.url" :alt="a.name" draggable="false" />
+              </button>
+            </div>
+            <p v-if="!visibleStickers.length" class="library-hint">{{group==='Favorites' && !favorites.length ? 'Select a sticker on the page to save it as a favorite.' : 'No matches. Try another word or category.'}}</p>
+          </template>
           <div v-if="tab==='custom'">
             <label class="upload-button custom-upload">＋ Upload a sticker<input aria-label="Upload custom sticker" type="file" accept="image/png,image/webp" :disabled="disabled" @change="chooseSticker" /></label>
             <p class="library-hint">Transparent PNG or WebP · up to 5 MB</p>
@@ -304,6 +400,9 @@ defineExpose({ prepareSave, markSaved, reset })
         </div>
         <div v-if="selected" v-show="wideTools || panelSection==='selection'" class="context-tools" role="toolbar" aria-label="Selected decoration">
           <div class="selection-heading"><span>{{selected.type==='photo'?'Your photo':'Your sticker'}}</span><button class="icon-button" aria-label="Clear selection" @click="selectedId=null">×</button></div>
+          <button class="favorite" v-if="selectedArt" :aria-pressed="favorites.includes(selectedArt.id)" @click="toggleFavorite">
+            {{favorites.includes(selectedArt.id) ? '★ Favorited' : '☆ Add to favorites'}}
+          </button>
           <div class="transform-fields"><label>Size<input aria-label="Decoration size" type="range" min="0.06" max="0.8" step="0.01" :value="selected.width" @change="change({width:Number(($event.target as HTMLInputElement).value)})" /></label><label>Angle<input aria-label="Decoration rotation" type="number" min="-180" max="180" :value="Math.round(selected.rotation)" @input="change({rotation:Math.max(-180,Math.min(180,Number(($event.target as HTMLInputElement).value)))})" /></label></div>
           <label v-if="selected.type==='photo'" class="frame-field">Frame<select aria-label="Photo frame" :value="selected.frame" @change="change({frame:($event.target as HTMLSelectElement).value as PhotoFrame})"><option value="plain">Plain</option><option value="polaroid">Polaroid</option><option value="paper">Paper border</option><option value="washi">Washi tape</option></select></label>
           <div class="selection-actions"><button @click="duplicate">Duplicate</button><button @click="remove">Delete placement</button></div>
@@ -375,4 +474,47 @@ button,.upload-button{touch-action:manipulation}
  .keyboard-help{font-size:14px}.friendly-notice{font-size:14px}.decoration-layer{min-height:0}
 }
 
+</style>
+
+<style scoped>
+.creative-tools,.creative-tools>button{display:flex;align-items:center}
+.creative-tools>button{min-height:44px;gap:6px;border:0;background:none;color:#673e32;font-weight:500;font-size:13px;padding:6px 12px;border-radius:7px;justify-content:center}
+.creative-tools>button:hover{background:#e5d9c7}
+.creative-tools svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.paper-done{width:100%;border:0;border-radius:7px;min-height:44px;background:#74283c;color:#fffaf0;font-size:15px}
+.sticker-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px;margin:0 0 10px}
+.sticker-filters input,.sticker-filters select{min-width:0;width:100%;background:#fffaf0;border:1px solid #cfbfa6;border-radius:6px;font-size:13px;min-height:40px;color:#57382e;padding:6px}
+.sticker-grid{max-height:250px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:5px;margin:-5px}
+.sticker-grid button{min-width:0;min-height:44px}
+.sticker-grid button:focus-visible{outline-offset:0}
+.library-hint,.selection-heading,.transform-fields label,.frame-field,.arrange-menu summary{color:#69523e;font-size:12px}
+.favorite{border:0;background:none;color:#762d45;font-size:13px;padding:0 6px}
+.tools-panel{padding:16px 14px}.panel-heading,.page-picker{margin-bottom:10px}
+.panel-heading h2{font-size:22px}
+.context-tools{margin-top:14px;padding-top:8px}
+.transform-fields{margin:4px 0 10px}.selection-actions button,.arrange-options button{font-size:12px}
+.mode-switch button,.photo-upload{min-height:44px;font-size:14px}
+.workbench{gap:10px;margin-bottom:16px}
+@media(min-width:1280px){
+  .workspace.with-tools{grid-template-columns:minmax(0,1fr) 286px;gap:22px}
+  .workspace :deep(dialog.docked){top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:thin}
+  .sticker-grid{max-height:clamp(156px,27vh,300px)}
+  .library [role=tab]{font-size:13px}
+  .tools-panel:has(.context-tools) .sticker-grid{max-height:152px}
+}
+@media(max-width:1279px){
+  .tools-panel{padding:0}.sticker-filters input,.sticker-filters select{font-size:16px;min-height:44px}
+  .sticker-grid{max-height:min(36dvh,340px);grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px}
+  .sticker-grid button{min-height:48px}.library-hint,.selection-heading,.transform-fields label,.frame-field,.arrange-menu summary,.selection-actions button,.arrange-options button{font-size:14px}
+}
+@media(max-width:959px){
+  .spread .paper{width:100%;max-width:100%}
+  .workbench{flex-wrap:wrap;gap:5px}.creative-tools{order:3;width:100%;justify-content:space-evenly;flex-wrap:wrap}
+  .creative-tools>button{padding:4px 6px;font-size:12px;gap:4px}
+}
+@media(max-width:520px){
+  .creative-tools{justify-content:space-between}
+  .creative-tools>button{flex-direction:column;gap:2px;padding:2px;font-size:12px}
+  .photo-upload,.mode-switch button{padding:8px}
+}
 </style>

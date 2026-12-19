@@ -1,8 +1,39 @@
 export type PhotoFrame = 'plain' | 'polaroid' | 'paper' | 'washi'
+
+export const paperOptions = {
+  pattern: ['ruled', 'plain', 'dots', 'grid'],
+  tint: ['cream', 'rose', 'sage', 'sky', 'lilac'],
+  ink: ['sepia', 'berry', 'pine', 'ocean', 'graphite'],
+  font: ['serif', 'script', 'mono', 'sans'],
+} as const
+
+export type PaperStyle = {
+  [K in keyof typeof paperOptions]: (typeof paperOptions)[K][number]
+}
+
+// Treat shared layout JSON as data only. Unknown options fall back independently,
+// so a new style cannot break an older reader or introduce arbitrary CSS classes.
+export function resolvePaper(value?: Partial<PaperStyle>): PaperStyle {
+  const option = <T extends string>(key: keyof PaperStyle, choices: readonly T[]) =>
+    choices.find(name => name === value?.[key]) ?? choices[0]
+  return {
+    pattern: option('pattern', paperOptions.pattern),
+    tint: option('tint', paperOptions.tint),
+    ink: option('ink', paperOptions.ink),
+    font: option('font', paperOptions.font),
+  }
+}
+
+export function paperClasses(value?: Partial<PaperStyle>) {
+  if (!value) return []
+  return ['custom-paper', ...Object.entries(resolvePaper(value)).map(([key, name]) => `paper-${key}-${name}`)]
+}
+
 export interface ScrapbookElement {
   id: string
   type: 'sticker' | 'photo'
   assetId: string
+  variant?: string
   x: number
   y: number
   width: number
@@ -13,6 +44,7 @@ export interface ScrapbookElement {
 }
 export interface ScrapbookLayout {
   version: 1
+  paper?: PaperStyle
   pages: { id: string; elements: ScrapbookElement[] }[]
 }
 export const emptyLayout = (): ScrapbookLayout => ({ version: 1, pages: [

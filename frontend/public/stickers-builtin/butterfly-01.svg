@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 87" fill="none" stroke="#4d3733" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M50 23 63 6l6 4 20-1q14 9-2 35l-7 6q20 6 0 26H62L50 62Q24 85 15 70 4 50 24 50 2 44 8 13l4-3 21 1 7-6Z" fill="#fff9eb" stroke="#fff9eb" stroke-width="8"/>
+  <g id="wing">
+  <path d="M49 43C47 20 17 2 8 13q-5 9 2 24 5 12 17 12-23 5-12 21 15 20 35-15Z" fill="#4d3733"/>
+  <path d="M47 44Q43 21 16 15q-6 23 16 31l15 1Q14 49 19 65q10 18 28-11Z" fill="#ea9451"/>
+  <path d="M47 45Q34 30 15 22m25 16-21-2m14-4-4-11m-6 16-4 5m25 8Q28 55 22 67m16-14-16 4m15-2-7 16M43 53l-6 11"/>
+  <path d="M11 17v1m0 7v1m4 9v1m2 32v1m10 5h1" stroke="#f7dfad" stroke-width="3"/>
+  <path d="M49 39Q49 15 39 10"/>
+  <circle cx="39" cy="10" r="2" fill="#4d3733"/>
+  </g>
+  <use href="#wing" transform="translate(100 0) scale(-1 1)"/>
+  <ellipse cx="50" cy="48" rx="3.5" ry="18" fill="#573a32"/>
+  <path d="M50 40v6" stroke="#ecbb62"/>
+</svg>
