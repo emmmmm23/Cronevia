@@ -106,6 +106,9 @@ const routes: RouteRecordRaw[] = [
         name: 'map',
         redirect: '/trackers',
       },
+      { path: 'planner', name: 'planner', component: () => import('@/pages/PlannerPage.vue') },
+      { path: 'planner/:week', name: 'planner.week', component: () => import('@/pages/PlannerPage.vue') },
+      { path: 'notes', name: 'notes', component: () => import('@/pages/NotesPage.vue') },
       { path: 'trackers', name: 'trackers', component: () => import('@/pages/TrackersPage.vue') },
       { path: 'trackers/:id', name: 'trackers.show', component: () => import('@/pages/TrackersPage.vue') },
       {

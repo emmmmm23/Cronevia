@@ -28,6 +28,8 @@ export interface PreparationItem { id:string; title:string; done:boolean; catego
 export interface Trip {
   timezone?: string | null
   preparation?: PreparationItem[]
+  budget?: number | string | null
+  currency?: string | null
   id: string
   user_id: string
   title: string
@@ -85,6 +87,8 @@ export interface ItineraryItem {
   location_name?: string | null
   time_label?: string | null
   booking_reference?: string | null
+  cost?: number | string | null
+  currency?: string | null
   id: string
   trip_day_id: string
   location_id: string | null
