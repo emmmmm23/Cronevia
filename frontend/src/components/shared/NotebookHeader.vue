@@ -10,7 +10,9 @@ async function action(type:'details'|'cancel'){menu.value=false;await nextTick()
 <template>
  <header class="notebook-header">
   <RouterLink :to="backTo" class="back" :aria-label="backLabel"><span aria-hidden="true">←</span><span class="back-text">{{backLabel}}</span></RouterLink>
+  <slot name="context" />
   <span class="save-status" role="status">{{status}}</span>
+  <slot name="actions" />
   <button class="secondary" :disabled="!ready" @click="emit('details')">Details</button>
   <button v-if="!viewMode" class="secondary" :disabled="busy" @click="emit('cancel')">Cancel</button>
   <button class="more" aria-label="Entry options" :aria-expanded="menu" :disabled="!ready" @click="menu=true">•••</button>

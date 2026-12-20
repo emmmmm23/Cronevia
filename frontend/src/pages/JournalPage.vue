@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, shallowRef } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import JournalPostcard from '@/components/journal/JournalPostcard.vue'
 import JournalSharing from '@/components/journal/JournalSharing.vue'
 import AppSheet from '@/components/shared/AppSheet.vue'
 import { listJournals, manageSharing, type SharedJournal } from '@/services/shared-journals'
@@ -36,6 +37,7 @@ const monthFormatter = new Intl.DateTimeFormat('en-PH', { month: 'long', year: '
 const dayFormatter = new Intl.DateTimeFormat('en-PH', { month: 'short' })
 const savedFormatter = new Intl.DateTimeFormat('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
 const monthName = (date: string) => monthFormatter.format(new Date(date + '-01T00:00:00'))
+const weekday = new Intl.DateTimeFormat('en-PH', { weekday: 'long' })
 const shortMonth = (date: string) => dayFormatter.format(new Date(date + 'T00:00:00'))
 
 function clearFilters() {
@@ -178,11 +180,14 @@ async function changeEntry(action: 'archive' | 'restore' | 'delete', id: string)
     <div class="wrapper">
       <header class="masthead">
         <div>
-          <h1>Journal</h1>
+          <h1><span>Journal</span><img src="/stickers-builtin/pencil-01.svg" width="60" height="60" alt=""/></h1>
           <p v-if="selected && journals.length===1" class="title-note">{{ selected.title }} <span>· {{ selected.role }}</span></p>
         </div>
         <div class="actions" v-if="selected">
-          <button v-if="isOwner" class="secondary" @click="sharingOpen=true">Share journal</button>
+          <button v-if="isOwner" class="secondary" @click="sharingOpen=true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1m3-13v7m-3.5-3.5h7"/></svg>
+            Share journal
+          </button>
           <button v-else class="secondary" @click="actionError=''; leaveOpen=true">Leave journal</button>
           <RouterLink v-if="canWrite" :to="newJournalEntryDestination(selected.id)" class="primary">
             <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -231,91 +236,97 @@ async function changeEntry(action: 'archive' | 'restore' | 'delete', id: string)
         </div>
 
         <p v-if="loading" class="empty" role="status">Opening your journal…</p>
-        <div v-else-if="!entries.length" class="empty">
-          <img v-if="canWrite && !archived" src="/stickers-builtin/pencil-01.svg" width="70" height="70" alt="" />
+        <div v-else-if="!entries.length" class="empty first-page">
+          <JournalPostcard v-if="canWrite && !archived"/>
           <h2>{{ archived ? 'Your archive is empty' : canWrite ? 'Your first page is waiting' : 'No shared entries yet' }}</h2>
           <p>{{ archived ? 'Entries you archive will appear here.' : canWrite ? 'Start with a place, a photo, or a few lines about today.' : 'Pages shared with you will appear here.' }}</p>
           <RouterLink v-if="canWrite && !archived && selected" class="primary" :to="newJournalEntryDestination(selected.id)">Write Your First Entry</RouterLink>
         </div>
         <template v-else>
-          <div v-if="entries.length>1 || filtering" class="filters" role="search" aria-label="Find a journal entry">
-            <label class="search">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-              <input type="search" v-model="search" placeholder="Search entries, places, #tags" aria-label="Search journal entries" />
-            </label>
-            <select v-if="months.length > 1 || month" v-model="month" aria-label="Filter by month">
-              <option value="">All months</option>
-              <option v-for="key in months" :key="key" :value="key">{{ monthName(key) }}</option>
-            </select>
-            <select v-if="moods.length" v-model="mood" aria-label="Filter by mood">
-              <option value="">All moods</option>
-              <option v-for="[key,label] in moods" :key="key" :value="key">{{ label }}</option>
-            </select>
-            <select v-model="sort" aria-label="Sort entries">
-              <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-              <option value="updated">Last edited</option><option value="title">Title A–Z</option>
-            </select>
-          </div>
-          <div v-if="filtering && filtered.length" class="filter-reset"><button @click="clearFilters">Clear filters</button></div>
-          <p v-if="actionError && !leaveOpen" role="alert" class="warning">{{ actionError }} <button @click="loadEntries()">Refresh</button></p>
-          <div v-if="!filtered.length" class="empty">
-            <h2>No entries match these filters</h2>
-            <button class="secondary" @click="clearFilters">Clear filters</button>
-          </div>
-
-          <div v-else class="ledger">
-            <article v-for="entry in visible" :key="entry.id">
-              <time :datetime="entry.date" class="date">
-                <span>{{ shortMonth(entry.date) }}</span>
-                <strong>{{ entry.date.slice(8,10) }}</strong>
-                <span>{{ entry.date.slice(0,4) }}</span>
-              </time>
-              <div class="entry">
-                <img v-if="entry.sticker" :src="'/stickers-builtin/'+entry.sticker.path" :alt="entry.sticker.name" loading="lazy" class="art" />
-                <div class="metadata">
-                  <span v-if="entry.draft" class="draft">Draft</span>
-                  <span v-if="isOwner && selected?.shared">{{ entry.shared && !entry.draft && !archived ? 'Shared' : 'Private' }}</span>
-                  <span v-if="entry.mood">{{ entry.emoji && entry.emoji !== entry.mood ? entry.emoji : '' }} {{ entry.mood }}</span>
-                  <span v-if="entry.place">
-                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2.5"/><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/></svg>
-                    {{ entry.place }}
-                  </span>
-                  <span v-if="entry.photos">{{ entry.photos }} {{ entry.photos===1?'photo':'photos' }}</span>
-                  <span v-if="entry.stickers">{{ entry.stickers }} {{ entry.stickers===1?'sticker':'stickers' }}</span>
-                </div>
-                <h2><RouterLink :to="journalEntryDestination(entry.id)">{{ entry.title }}</RouterLink></h2>
-                <p class="excerpt">{{ entry.excerpt }}</p>
-                <div v-if="entry.tags.length" class="tags">
-                  <button v-for="tag in entry.tags" :key="tag" :aria-pressed="search==='#'+tag"
-                    @click="search=search==='#'+tag ? '' : '#'+tag">#{{ tag }}</button>
-                </div>
-                <div class="footer">
-                  <span v-if="entry.updated">Edited {{ savedFormatter.format(new Date(entry.updated)) }}</span>
-                  <div class="links">
-                    <RouterLink :to="journalEntryDestination(entry.id)" class="text-link">
-                      {{ archived ? 'View Entry' : 'Read Entry' }} <span aria-hidden="true">→</span>
-                    </RouterLink>
-                    <template v-if="isOwner">
-                      <button v-if="archived" :disabled="processing" @click="changeEntry('restore',entry.id)">Restore</button>
-                      <button v-else :disabled="processing" @click="confirmation={action:'archive',id:entry.id}">Archive</button>
-                      <button :disabled="processing" @click="confirmation={action:'delete',id:entry.id}">Delete</button>
-                    </template>
-                  </div>
-                </div>
-                <div v-if="isOwner && confirmation?.id===entry.id" class="confirm" role="group" aria-label="Confirm entry change">
-                  <p>{{ confirmation.action==='delete' ? 'Delete this entry permanently? This cannot be undone.' : 'Move this entry to your archive? You can restore it later.' }}</p>
-                  <div class="actions">
-                    <button :disabled="processing" class="primary" @click="changeEntry(confirmation.action,entry.id)">
-                      {{ confirmation.action==='delete' ? 'Delete Entry' : 'Archive Entry' }}
-                    </button>
-                    <button :disabled="processing" class="secondary" @click="confirmation=null">Cancel</button>
-                  </div>
-                </div>
+          <div class="index-layout">
+            <div v-if="entries.length>1 || filtering" class="filters" role="search" aria-label="Find a journal entry">
+              <h2>Find an entry</h2>
+              <label class="search">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                <input type="search" v-model="search" placeholder="Words, places, #tags" aria-label="Search journal entries" />
+              </label>
+              <select v-if="months.length > 1 || month" v-model="month" aria-label="Filter by month">
+                <option value="">All months</option>
+                <option v-for="key in months" :key="key" :value="key">{{ monthName(key) }}</option>
+              </select>
+              <select v-if="moods.length" v-model="mood" aria-label="Filter by mood">
+                <option value="">All moods</option>
+                <option v-for="[key,label] in moods" :key="key" :value="key">{{ label }}</option>
+              </select>
+              <select v-model="sort" aria-label="Sort entries">
+                <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+                <option value="updated">Last edited</option><option value="title">Title A–Z</option>
+              </select>
+              <button v-if="filtering && filtered.length" class="filter-reset" @click="clearFilters">Clear filters</button>
+            </div>
+            <div class="results">
+              <p v-if="actionError && !leaveOpen" role="alert" class="warning">{{ actionError }} <button @click="loadEntries()">Refresh</button></p>
+              <div v-if="!filtered.length" class="empty">
+                <h2>No entries match these filters</h2>
+                <button class="secondary" @click="clearFilters">Clear filters</button>
               </div>
-            </article>
-          </div>
-          <div v-if="filtered.length > visibleCount" class="more">
-            <button class="secondary" @click="visibleCount+=batchSize">Show more entries ({{ filtered.length-visibleCount }} left)</button>
+
+              <div v-else class="ledger">
+                <article v-for="entry in visible" :key="entry.id">
+                  <time :datetime="entry.date" class="date">
+                    <span class="weekday">{{ weekday.format(new Date(entry.date + 'T00:00:00')) }}</span>
+                    <span>{{ shortMonth(entry.date) }}</span>
+                    <strong>{{ entry.date.slice(8,10) }}</strong>
+                    <span>{{ entry.date.slice(0,4) }}</span>
+                  </time>
+                  <div class="entry">
+                    <img v-if="entry.sticker" :src="'/stickers-builtin/'+entry.sticker.path" :alt="entry.sticker.name" loading="lazy" class="art" />
+                    <h2><RouterLink :to="journalEntryDestination(entry.id)">{{ entry.title || 'Untitled entry' }}</RouterLink></h2>
+                    <div class="metadata">
+                      <span v-if="entry.draft" class="draft">Draft</span>
+                      <span v-if="isOwner && selected?.shared">{{ entry.shared && !entry.draft && !archived ? 'Shared' : 'Private' }}</span>
+                      <span v-if="entry.mood">{{ entry.emoji && entry.emoji !== entry.mood ? entry.emoji : '' }} {{ entry.mood }}</span>
+                      <span v-if="entry.place">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="10" r="2.5"/><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/></svg>
+                        {{ entry.place }}
+                      </span>
+                      <span v-if="entry.photos">{{ entry.photos }} {{ entry.photos===1?'photo':'photos' }}</span>
+                      <span v-if="entry.stickers">{{ entry.stickers }} {{ entry.stickers===1?'sticker':'stickers' }}</span>
+                    </div>
+                    <p class="excerpt">{{ entry.excerpt }}</p>
+                    <div v-if="entry.tags.length" class="tags">
+                      <button v-for="tag in entry.tags" :key="tag" :aria-pressed="search==='#'+tag"
+                        @click="search=search==='#'+tag ? '' : '#'+tag">#{{ tag }}</button>
+                    </div>
+                    <div class="footer">
+                      <span v-if="entry.updated">Edited {{ savedFormatter.format(new Date(entry.updated)) }}</span>
+                      <div class="links">
+                        <RouterLink :to="journalEntryDestination(entry.id)" class="text-link">
+                          {{ archived ? 'View Entry' : 'Read Entry' }} <span aria-hidden="true">→</span>
+                        </RouterLink>
+                        <template v-if="isOwner">
+                          <button v-if="archived" :disabled="processing" @click="changeEntry('restore',entry.id)">Restore</button>
+                          <button v-else :disabled="processing" @click="confirmation={action:'archive',id:entry.id}">Archive</button>
+                          <button :disabled="processing" @click="confirmation={action:'delete',id:entry.id}">Delete</button>
+                        </template>
+                      </div>
+                    </div>
+                    <div v-if="isOwner && confirmation?.id===entry.id" class="confirm" role="group" aria-label="Confirm entry change">
+                      <p>{{ confirmation.action==='delete' ? 'Delete this entry permanently? This cannot be undone.' : 'Move this entry to your archive? You can restore it later.' }}</p>
+                      <div class="actions">
+                        <button :disabled="processing" class="primary" @click="changeEntry(confirmation.action,entry.id)">
+                          {{ confirmation.action==='delete' ? 'Delete Entry' : 'Archive Entry' }}
+                        </button>
+                        <button :disabled="processing" class="secondary" @click="confirmation=null">Cancel</button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div v-if="filtered.length > visibleCount" class="more">
+                <button class="secondary" @click="visibleCount+=batchSize">Show more entries ({{ filtered.length-visibleCount }} left)</button>
+              </div>
+            </div>
           </div>
         </template>
       </template>
@@ -326,15 +337,17 @@ async function changeEntry(action: 'archive' | 'restore' | 'delete', id: string)
 <style scoped>
 .collection {
   --bg:var(--vintage-page,#faf8f5); --sheet:var(--vintage-card,#fff); --ink:var(--vintage-brand-strong,#34221c);
-  --muted:var(--vintage-muted,#67544c); --edge:var(--vintage-line,#d6c9c1); --accent:var(--vintage-brand,#783343); --button:var(--vintage-brand,#783343);
+  --muted:var(--vintage-muted,#67544c); --edge:var(--vintage-line,#d6c9c1); --accent:var(--vintage-brand,#783343);
   --wash:var(--vintage-soft,#f4eee9);
+  --teal:light-dark(#245e58,#9fdace);
+  --berry:light-dark(#822f49,#ffbdc5);
   min-height:100vh; background:var(--bg); color:var(--ink); overflow-wrap:anywhere;
 }
 html[data-theme="dark"] .collection {
   --bg:#201c19; --sheet:#2d2723; --ink:#fcf3e0; --muted:#d7c4b1; --edge:#6a5949;
-  --wash:#433931; --accent:#f2b4b9; --button:#87384b;
+  --wash:#433931; --accent:#f2b4b9;
 }
-.wrapper { width:min(100%,1060px); margin:auto; padding:clamp(24px,4vw,48px) clamp(16px,4vw,40px) 72px }
+.wrapper { width:min(100%,1180px); margin:auto; padding:clamp(24px,4vw,48px) clamp(16px,4vw,40px) 72px }
 .masthead,.actions,.tabs,.shelf,.shelf>div,.links,.footer,.metadata,.tags { display:flex; align-items:center; flex-wrap:wrap }
 .masthead,.footer { justify-content:space-between; gap:12px }
 .masthead { margin-bottom:24px; align-items:flex-end }
@@ -349,8 +362,9 @@ svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7;
 button,.secondary,.primary,.text-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; gap:8px; font-size:14px; font-weight:550 }
 .secondary,.primary { border-radius:6px; padding:9px 16px; border:1px solid var(--edge) }
 .secondary { background:var(--sheet); color:var(--ink) }
-.primary { background:var(--button); border-color:var(--button); color:#fff9ee }
-.primary:hover { background:#602637 }
+.primary { color-scheme:light; background:#245e58; border-color:#245e58; color:#fff9ee; border-radius:9px }
+.primary:hover { background:#194942 }
+.confirm .primary { background:#87384b; border-color:#87384b }
 .secondary:hover,.shelf a:hover { border-color:var(--accent) }
 .shelf { align-items:flex-start; margin:0 0 22px; gap:18px 36px }
 .shelf>div { gap:8px; min-width:0 }
@@ -359,21 +373,26 @@ button,.secondary,.primary,.text-link { display:inline-flex; align-items:center;
 .shelf a { display:flex; gap:8px; align-items:center; padding:8px 12px; border:1px solid var(--edge); min-height:44px; font-size:14px; border-radius:4px; max-width:100% }
 .shelf small { text-transform:capitalize }
 .shelf a[aria-current=page] { background:var(--sheet); border-color:var(--accent); box-shadow:inset 3px 0 var(--accent) }
-.tabs { border-bottom:1px solid var(--edge); gap:24px; margin-bottom:20px }
+.tabs { border-bottom:1px solid var(--edge); gap:8px; margin-bottom:22px }
 .tabs h2 { font:600 15px var(--font-sans); margin:12px 0 }
-.tabs button { color:var(--muted); padding:0 4px; border-bottom:2px solid transparent }
-.tabs button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
+.tabs button { color:var(--muted); padding:0 18px; border:1px solid transparent; border-bottom:0; border-radius:9px 9px 0 0 }
+.tabs button[aria-pressed=true] { color:var(--teal); background:var(--sheet); border-color:var(--edge); box-shadow:inset 0 3px var(--teal) }
 .tabs span { margin-left:auto; font-size:13px; color:var(--muted) }
-.filters { display:flex; gap:10px; margin-bottom:18px }
-.filters select { width:166px }
-.filters select:last-child { width:142px }
-.filters .search { flex:1; min-width:0 }
-.search { position:relative }
+.index-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start }
+.results { min-width:0 }
+.filters { display:grid; gap:10px; min-width:0 }
+.filters h2 { color:var(--ink); font:600 22px/1.3 var(--font-serif); margin:0 0 6px }
+.search { position:relative; min-width:0 }
+@media(min-width:961px) {
+  .index-layout:has(.filters) { grid-template-columns:245px minmax(0,1fr); gap:clamp(24px,3vw,38px) }
+  .filters { position:sticky; top:24px }
+}
+@media(max-height:430px) { .filters { position:static } }
 .search svg { color:var(--muted); position:absolute; left:14px; top:50%; transform:translateY(-50%) }
 input,select { color:var(--ink); background:var(--sheet); font-size:14px; min-width:0; width:100%; min-height:46px; padding:8px 10px; border:1px solid var(--edge); border-radius:6px; text-overflow:ellipsis }
 input { padding-left:42px }
 input::placeholder { color:var(--muted); opacity:1 }
-.filter-reset { text-align:right; margin:-15px 0 6px; color:var(--accent) }
+.filter-reset { color:var(--berry); justify-self:start; text-decoration:underline; text-underline-offset:4px }
 .empty,.more { text-align:center; display:grid; justify-items:center; gap:14px; padding:42px 12px }
 .empty h2 { font:600 26px/1.3 var(--font-serif) }
 .empty p { color:var(--muted); font-size:15px }
@@ -381,7 +400,8 @@ input::placeholder { color:var(--muted); opacity:1 }
 article { display:grid; grid-template-columns:116px minmax(0,1fr) }
 article + article { border-top:1px solid var(--edge) }
 .date { display:flex; flex-direction:column; align-items:center; border-right:1px solid var(--edge); padding:30px 0; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.12em; gap:3px }
-.date strong { font:normal 38px/1.1 Georgia,serif; color:var(--accent); letter-spacing:-.04em }
+.date strong { font:normal 38px/1.1 Georgia,serif; color:var(--berry); letter-spacing:-.04em }
+.weekday { font:600 21px/1.2 var(--font-handwriting); color:var(--teal); letter-spacing:normal; text-transform:none; margin-bottom:10px; transform:rotate(-4deg) }
 .entry { padding:24px 28px 12px; min-width:0 }
 .art { float:right; width:75px; height:75px; object-fit:contain; margin:0 0 8px 12px; transform:rotate(7deg); filter:drop-shadow(1px 3px 1px #452f2420) }
 .metadata { color:var(--muted); font-size:12px; gap:6px 16px; margin-bottom:6px }
@@ -391,27 +411,34 @@ article + article { border-top:1px solid var(--edge) }
 .draft { color:var(--accent); font-weight:650 }
 .entry h2 { font:600 clamp(21px,3vw,26px)/1.3 var(--font-serif); letter-spacing:-.02em; margin-bottom:6px }
 .excerpt { color:var(--muted); font:17px/1.55 Georgia,serif; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
-.footer { clear:both; gap:0 14px; margin-top:8px; font-size:12px; color:var(--muted) }
+.footer { clear:both; border-top:1px dashed var(--edge); gap:0 14px; margin-top:8px; font-size:12px; color:var(--muted) }
 .tags { gap:0 16px; clear:both }
 .tags button { color:var(--accent); font-size:13px; max-width:100% }
 .tags button[aria-pressed=true],.links :is(a,button):hover,.tags button:hover,.entry h2 a:hover,.filter-reset button:hover { text-decoration:underline; text-underline-offset:4px }
 .links { gap:0 18px }
 .links button,.links a { font-size:13px }
-.text-link { color:var(--accent); font-weight:650 }
+.text-link { color:var(--teal); font-weight:650 }
 .text-link span { font-size:18px }
 .confirm,.warning { margin:10px 0; padding:14px; border-left:3px solid var(--accent); background:var(--wash); display:grid; gap:12px; font-size:14px }
-@media(max-width:880px) {
-  .filters { flex-wrap:wrap }
+@media(max-width:960px) {
+  .filters { display:flex; flex-wrap:wrap }
+  .filters h2 { display:none }
   .filters .search { flex:1 0 100% }
   .filters select,.filters select:last-child { width:auto; flex:1 1 120px }
   input,select { font-size:16px }
-  article { grid-template-columns:86px minmax(0,1fr) }
+  article { grid-template-columns:100px minmax(0,1fr) }
+  .weekday { font-size:18px }
   .entry { padding:22px 20px 10px }
 }
 @media(max-width:640px) {
   .actions,.filters { gap:8px }
   .secondary,.primary { padding:8px 12px; font-size:13px }
-  .tabs { gap:12px; margin-bottom:14px }
+  .tabs { gap:4px; margin-bottom:14px }
+  .tabs button { padding-inline:10px }
+  .weekday { margin:0; font-size:18px; transform:none; margin-right:6px }
+  .index-layout { gap:16px }
+  .masthead .actions { width:100%; justify-content:space-between }
+  .masthead .secondary { padding-inline:2px; background:transparent; border-color:transparent }
   .tabs span { font-size:12px }
   article { display:block; padding:16px 16px 8px }
   .date { border:0; flex-direction:row; padding:0; gap:6px; letter-spacing:.06em; color:var(--accent) }
@@ -423,4 +450,26 @@ article + article { border-top:1px solid var(--edge) }
   .links { gap:0 14px }
   .tags { gap:0 12px }
 }
+
+.collection{background-image:radial-gradient(#98795223 .8px,transparent 1px);background-size:16px 16px}
+.masthead h1{display:flex;align-items:center;gap:12px}
+.masthead h1 img{width:1.1em;transform:rotate(9deg)}
+.masthead h1 span { position:relative; isolation:isolate }
+.masthead h1 span::after { content:''; position:absolute; z-index:-1; inset:auto -2% 4% -3%; height:.2em; transform:rotate(-2deg); background:#df995c66; border-radius:46% 12% 18% 17% }
+.first-page { border-radius:8px 16px 16px 8px; background:var(--sheet); box-shadow:inset 6px 0 #44736c,0 3px var(--edge),0 6px var(--sheet),0 7px var(--edge); padding:clamp(32px,5vw,58px) 24px }
+.first-page h2 { font-size:clamp(24px,3vw,34px); line-height:1.2 }
+.first-page p { max-width:36ch; line-height:1.6 }
+.first-page .primary { margin-top:8px }
+@media(prefers-reduced-motion:no-preference) {
+  .art,.masthead h1 img { transition:transform .18s ease-out }
+  article:focus-within .art,article:hover .art,.masthead:hover h1 img { transform:rotate(-3deg) translateY(-3px) }
+}
+.empty .postcard{width:min(230px,75%);margin-bottom:10px}
+.ledger{border-left:6px solid #44736c;border-radius:6px 14px 14px 6px}
+.ledger article{position:relative}
+.ledger article:before{content:'';position:absolute;top:14px;left:-6px;width:6px;height:46px;background:#e9ae5d}
+.ledger article:nth-child(3n+2):before{background:#c77061}
+.ledger article:nth-child(3n):before{background:#a494be}
+.date{background:repeating-linear-gradient(0deg,transparent 0 24px,#97714a12 24px 25px)}
+@media(max-width:640px){.date{background:none}}
 </style>

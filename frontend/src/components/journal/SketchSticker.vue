@@ -182,12 +182,22 @@ async function create() {
     <div class="maker">
       <div class="tools">
         <div role="group" aria-label="Sticker tool" class="modes">
-          <button :aria-pressed="mode === 'draw'" :disabled="blocked || drawing" @click="mode='draw'">Draw</button>
-          <button :aria-pressed="mode === 'label'" :disabled="blocked || drawing" @click="editLabel">Label</button>
+          <button :aria-pressed="mode === 'draw'" :disabled="blocked || drawing" @click="mode='draw'">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4M4 16l4 4"/></svg>
+            Draw
+          </button>
+          <button :aria-pressed="mode === 'label'" :disabled="blocked || drawing" @click="editLabel">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8V5h16v3M12 5v15m-4 0h8"/></svg>
+            Label
+          </button>
         </div>
         <div v-if="mode === 'draw'" class="history">
-          <button aria-label="Undo stroke" :disabled="blocked || drawing || !cursor" @click="seek(cursor-1)">↶</button>
-          <button aria-label="Redo stroke" :disabled="blocked || drawing || cursor === count" @click="seek(cursor+1)">↷</button>
+          <button aria-label="Undo stroke" :disabled="blocked || drawing || !cursor" @click="seek(cursor-1)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M4 9h10a6 6 0 0 1 0 12h-4"/></svg>
+          </button>
+          <button aria-label="Redo stroke" :disabled="blocked || drawing || cursor === count" @click="seek(cursor+1)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 4l5 5-5 5M20 9H10a6 6 0 0 0 0 12h4" /></svg>
+          </button>
           <button :disabled="blocked || drawing || !hasInk" @click="commit('clear')">Clear ink</button>
         </div>
         <select v-else v-model="font" aria-label="Label font" :disabled="blocked">
@@ -204,9 +214,17 @@ async function create() {
       <div role="group" aria-label="Ink color" class="palette">
         <button v-for="[name, color] in palette" :key="name" :disabled="blocked" :aria-label="name"
           :title="name" :aria-pressed="(mode === 'draw' ? ink : labelInk) === color" :style="{color}"
-          @click="mode === 'draw' ? ink=color : labelInk=color"></button>
+          @click="mode === 'draw' ? ink=color : labelInk=color">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 5 5L19 7"/></svg>
+        </button>
       </div>
       <div class="paper">
+        <div v-if="mode === 'draw' && !hasInk && !label.trim() && !drawing && !unavailable" class="guide" aria-hidden="true">
+          <svg viewBox="0 0 110 43">
+            <path d="M2 29q16-10 27-1t24 3C34 17 51-1 57 16 62-4 81 6 66 23Q48 43 39 29c-5-10 10-2 17 1q20 8 33-2 9-7 18-3"/>
+          </svg>
+          Draw here
+        </div>
         <canvas ref="surface" :width="width" :height="height" :tabindex="mode === 'label' ? 0 : -1"
           :style="{ cursor: mode === 'draw' ? 'crosshair' : 'move' }" aria-label="Sticker canvas"
           @pointerdown="begin" @pointermove="move" @pointerup="end" @pointercancel="end"
@@ -214,10 +232,11 @@ async function create() {
       </div>
       <p v-if="unavailable" role="alert">Your browser can’t draw stickers. You can still upload a PNG.</p>
       <p v-else-if="error" role="alert">{{ error }}</p>
-      <p v-else>{{ mode === 'draw' ? 'Draw with your finger, pen or mouse. The dotted paper stays here.' : 'Tap or drag to place your label. Use the arrow keys for small adjustments.' }}</p>
+      <p v-else>{{ mode === 'draw' ? 'The dotted paper stays off your sticker.' : 'Move the label by dragging or using the arrow keys.' }}</p>
     </div>
     <template #footer>
       <button class="submit" :disabled="blocked || drawing || (!hasInk && !label.trim())" @click="create">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         {{ busy ? 'Making sticker…' : 'Add sticker' }}
       </button>
     </template>
@@ -227,32 +246,60 @@ async function create() {
 <style scoped>
 .maker { display:grid; gap:10px; color:#553e30; font:14px/1.4 'Inter',sans-serif }
 .tools,.modes,.history,.palette { display:flex; align-items:center }
-.tools,.palette { justify-content:space-between; gap:6px; flex-wrap:wrap }
+.tools { justify-content:space-between; gap:6px; flex-wrap:wrap }
 button,input,select { font:inherit; color:inherit; border:0; background:none; min-height:44px }
-button { min-width:44px; padding:0 10px; border-radius:7px; cursor:pointer }
+button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:44px; padding:0 12px; border-radius:8px; cursor:pointer }
 button:disabled { cursor:default; opacity:.45 }
 button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible { outline:2px solid #803a49; outline-offset:2px }
-.modes { border-radius:8px; background:#e9e1d2; padding:3px }
-.modes button[aria-pressed=true] { background:#fffcf6; color:#74283c; box-shadow:0 1px 4px #70422220 }
-.history button[aria-label] { font:24px Georgia,serif }
-.history button:enabled:hover { background:#eee6d8 }
-.palette { gap:0 }
-.palette button { padding:0; display:grid; place-items:center }
-.palette button::before { content:''; width:28px; aspect-ratio:1; border-radius:50%; background:currentColor }
-.palette button[aria-pressed=true]::before { outline:2px solid #674634; outline-offset:3px }
-.weight { display:grid; align-items:center; grid-template-columns:auto 1fr 26px; gap:12px }
+svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; fill:none }
+.modes { border-radius:11px; background:#e9e1d2; padding:3px; gap:3px }
+.modes button { flex:1; font-weight:600 }
+.modes button[aria-pressed=true],.submit { color-scheme:light; background:#245e58; color:#fffdf6 }
+.modes button:last-child[aria-pressed=true] { background:#8b3952 }
+.history button[aria-label] { padding:0 }
+.history button:last-child { color:#853447 }
+.history button:enabled:hover,.modes button:enabled[aria-pressed=false]:hover { background:#fffaf0 }
+.weight { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) 28px; gap:12px }
 .weight span { border-radius:50%; aspect-ratio:1; justify-self:center }
-input[type=range] { width:100%; min-width:0; accent-color:#74283c; cursor:pointer }
-select,input[type=text] { border:1px solid #d4c3ac; border-radius:7px; background:#fffbf3; padding:8px; font-size:16px }
+input[type=range] { width:100%; min-width:0; accent-color:#28625e; cursor:pointer }
+select,input[type=text] { border:1px solid #c8b496; border-radius:8px; background:#fffbf3; padding:8px; font-size:16px }
 input[type=text] { min-width:0; width:100% }
-.paper { border:1px solid #d8c8ad; border-radius:10px; background:radial-gradient(#dacdb8 1px,transparent 1px) center / 16px 16px #fffdf7 }
+.palette,.paper { color-scheme:light; --theme-light-surface:initial }
+.palette { justify-content:space-around; background:#f8efde; border:1px solid #d8c8ad; border-radius:12px; margin-bottom:4px }
+.palette button { padding:0; position:relative; flex:1; min-width:0 }
+.palette button::before { content:''; width:28px; aspect-ratio:1; border-radius:50%; background:currentColor }
+.palette button[aria-pressed=true]::before { outline:2px solid #4e392d; outline-offset:2px }
+.palette button svg { position:absolute; color:#fff; stroke-width:3; visibility:hidden }
+.palette button[aria-pressed=true] svg { visibility:visible }
+.paper {
+  position:relative; border:1px solid #d8c8ad; border-radius:4px;
+  background:radial-gradient(#d9cebb .8px,transparent 1px) center / 15px 15px #fffdf7;
+  box-shadow:0 3px 0 -1px #f3e6cf,0 5px 10px -5px #52322340;
+}
+.paper::before {
+  content:''; position:absolute; top:-7px; left:calc(50% - 32px);
+  width:64px; height:14px; transform:rotate(-3deg); pointer-events:none;
+  background:repeating-linear-gradient(45deg,#9abca5c9 0 5px,#c5dbcdd9 5px 10px);
+}
+.guide { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; pointer-events:none; color:#805d4a; font:22px/1.2 'Caveat',cursive }
+.guide svg { width:90px; height:36px; color:#a04756; transform:rotate(-5deg) }
 canvas { display:block; width:100%; height:auto; touch-action:none; user-select:none; border-radius:inherit }
-.maker p { margin:0; color:#705d4c; font-size:13px }
+.maker p { margin:0; color:#705d4c; font-size:13px; text-align:center }
 .maker [role=alert] { color:#8c2431 }
-.submit { width:100%; min-height:48px; background:#74283c; color:white; font-size:16px }
-@media(max-width:380px) {
+.submit { width:100%; min-height:48px; font:600 15px 'Inter',sans-serif }
+.submit:enabled:hover { background:#184842 }
+@media(max-width:450px) {
   .maker { gap:6px }
-  .tools { font-size:13px }
+  .tools { font-size:13px; gap:2px }
+  .modes { flex:1 }
   .tools button { padding:0 6px }
+  .history { margin-left:auto }
+  .maker p { font-size:12px }
+}
+@media(max-width:385px) {
+  .modes { flex-basis:100% }
+  .history { width:100% }
+  .history button:last-child { margin-left:auto }
+  .tools select { width:100% }
 }
 </style>
