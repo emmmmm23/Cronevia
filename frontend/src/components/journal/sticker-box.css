@@ -1,0 +1,136 @@
+.studio .tools-panel {
+  --teal: light-dark(#235e58, #9cdbcf);
+  --berry: light-dark(#85334f, #ffb6cd);
+  --rule: light-dark(#6a4b313d, #fff4d638);
+}
+
+.studio .tools-panel .panel-heading h2 {
+  margin: 0;
+  color: var(--teal);
+}
+
+.studio .tools-panel .page-picker {
+  background: light-dark(#366c6012, #b9ead411);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  margin-bottom: 4px;
+}
+
+.studio .tools-panel .page-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 7px;
+}
+
+/* A small spread marks which page will receive the next sticker. */
+.studio .tools-panel .page-picker button::before {
+  content: '';
+  width: 17px;
+  height: 13px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(to right, currentColor 47%, transparent 47%);
+}
+
+.studio .tools-panel .page-picker button:last-child::before {
+  transform: scaleX(-1);
+}
+
+.studio .tools-panel .library [role=tab] {
+  color: inherit;
+  padding-inline: 3px;
+}
+
+.studio .tools-panel .library [aria-selected=true] {
+  color: var(--berry);
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+
+.studio .tools-panel .sticker-filters :is(input,select),
+.studio .tools-panel .context-tools :is(select,input[type=number]) {
+  min-height: 44px;
+  border-radius: 8px;
+  border-color: var(--rule);
+  color: inherit;
+}
+
+.studio .tools-panel .sticker-grid {
+  border: 1px solid var(--rule);
+  scrollbar-color: #61827b transparent;
+}
+
+.studio .tools-panel .sticker-grid button:focus-visible {
+  outline: 2px solid #235e58;
+  outline-offset: -2px;
+}
+
+.studio .tools-panel :is(.library-hint,.collection-empty,.asset-notice) {
+  font: 13px/1.5 Inter, sans-serif;
+  color: inherit;
+}
+
+.studio .tools-panel .selection-heading {
+  color: var(--teal);
+  font: 600 21px/1.2 'Crimson Text', Georgia, serif;
+}
+
+.studio .tools-panel .selection-heading .icon-button {
+  width: 44px;
+  border-radius: 50%;
+}
+
+.studio .tools-panel .context-tools {
+  border-top-color: var(--rule);
+  border-top-style: dashed;
+}
+
+.studio .tools-panel .favorite,
+.studio .tools-panel .selection-actions button:last-child {
+  color: var(--berry);
+}
+
+.studio .tools-panel .favorite[aria-pressed=true] {
+  background: light-dark(#85334f12, #ffb6cd16);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.studio .tools-panel .transform-fields {
+  grid-template-columns: minmax(0, 1fr) 76px;
+  gap: 12px;
+}
+
+.studio .tools-panel .transform-fields input[type=range] {
+  min-width: 0;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+
+.studio .tools-panel .context-tools :is(label,summary) {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.studio .tools-panel .arrange-menu { margin-top: 4px }
+.studio .tools-panel .arrange-menu summary { align-items: center; min-height: 44px }
+.studio .tools-panel .arrange-menu[open] summary span { transform: rotate(180deg) }
+.studio .tools-panel .selection-actions button:last-child { flex: 1.45 }
+.studio .tools-panel .done-decorating { margin-top: 10px; font-size: 14px; border-radius: 9px }
+.studio .tools-panel .done-decorating:hover { background: #194c48 }
+
+@media (hover:hover) {
+  .studio .tools-panel .context-tools button:hover,
+  .studio .tools-panel .page-picker button[aria-pressed=false]:hover {
+    background: light-dark(#235e5814, #9cdbcf1a);
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .studio .tools-panel .thumbnails button:hover { transform: none }
+}

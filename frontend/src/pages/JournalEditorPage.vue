@@ -261,11 +261,21 @@ const moodCategories: MoodCategory[] = [
 </script>
 <template>
   <main class="journal-desk">
-    <NotebookHeader :back-to="backTo" back-label="Journal" :read-only="!canEdit" :status="loading?'Opening…':!ready?'Couldn’t load':saving?'Saving…':uploadBusy?'Uploading…':dirty?'Unsaved changes':savedEntryId?'All changes saved':'New entry'" save-label="Save entry" edit-label="Edit journal" :view-mode="viewMode" :ready="ready" :disabled="!canSave" :busy="saving || uploadBusy" @save="handleSave" @edit="canEdit && (viewMode=false)" @cancel="cancelEdit" @details="detailsOpen=true" />
-    <div v-if="ready" class="entry-context">
-      <p class="compact-date">{{dateLabel}}<span v-if="role"> · {{role}}<template v-if="access?.last_editor"> · Last edited by {{access.last_editor}}</template></span></p>
-    <div v-if="role==='owner'" class="entry-share"><button @click="openSharing">Share journal</button></div>
-    </div>
+    <NotebookHeader :back-to="backTo" back-label="Journal" :read-only="!canEdit" :status="loading?'Opening…':!ready?'Couldn’t load':saving?'Saving…':uploadBusy?'Uploading…':dirty?'Unsaved changes':savedEntryId?'All changes saved':'New entry'" save-label="Save entry" edit-label="Edit journal" :view-mode="viewMode" :ready="ready" :disabled="!canSave" :busy="saving || uploadBusy" @save="handleSave" @edit="canEdit && (viewMode=false)" @cancel="cancelEdit" @details="detailsOpen=true">
+      <template #context>
+        <div v-if="ready" class="byline">
+          <span>{{visibility === 'shared' ? 'Shared entry' : visibility === 'private' ? 'Private entry' : 'Journal entry'}}</span>
+          <span v-if="role" class="role">{{role}}</span>
+          <span v-if="access?.last_editor" class="last-editor">Last edited by {{access.last_editor}}</span>
+        </div>
+      </template>
+      <template #actions>
+        <button v-if="ready && role==='owner'" class="share-control" aria-label="Share journal" title="Share journal" @click="openSharing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1m3-13v7m-3.5-3.5h7"/></svg>
+          <span>Share</span>
+        </button>
+      </template>
+    </NotebookHeader>
     <TripJournalImport v-if="ready && role==='owner' && linkedTrip" :key="linkedTrip + linkedDay + linkedActivity"
       :trip="linkedTrip" :day="linkedDay" :activity="linkedActivity" :editable="!viewMode && !saving"
       :shared="visibility==='shared'" @insert="insertStops" @unlink="unlinkTrip" />
@@ -288,7 +298,7 @@ const moodCategories: MoodCategory[] = [
     <div v-if="saveError" class="entry-notice" role="alert"><span>{{saveError}}</span><button v-if="loadFailed" @click="load">Retry loading</button></div>
     <div v-if="conflict" class="entry-notice" role="status"><span>Your draft will not overwrite the newer entry.</span><button @click="showDraft">Copy draft</button><button @click="loadLatest">Load latest</button></div>
     <AppSheet v-model="draftOpen" title="Keep a copy of your draft"><p>Select and copy this draft before loading the latest saved entry.</p><textarea class="draft-copy" readonly :value="draftCopy" aria-label="Your unsaved draft" @focus="($event.target as HTMLTextAreaElement).select()" /></AppSheet>
-    <ScrapbookNotebook v-if="ready" ref="notebook" v-model="layout" v-model:title="title" v-model:text="content" :entry-id="savedEntryId || null" resource="journal" :media="existingPhotos" :user-id="auth.user?.id" :view-mode="viewMode" :disabled="saving || !canEdit" @busy-change="uploadBusy=$event" />
+    <ScrapbookNotebook :date-label="dateLabel" v-if="ready" ref="notebook" v-model="layout" v-model:title="title" v-model:text="content" :entry-id="savedEntryId || null" resource="journal" :media="existingPhotos" :user-id="auth.user?.id" :view-mode="viewMode" :disabled="saving || !canEdit" @busy-change="uploadBusy=$event" />
     <div v-else-if="loading" class="loading-page">Opening your journal…</div>
   </main>
 </template>
@@ -297,17 +307,54 @@ const moodCategories: MoodCategory[] = [
 .entry-header,.entry-meta,.entry-notice{max-width:1320px;margin:auto;display:flex;align-items:center}
 .entry-header{gap:20px;min-height:48px}.back-link{font-size:13px;color:#6a665d;display:flex;gap:10px;align-items:center}.back-link span{font-size:20px}.entry-status{font-size:11px;color:#7d8175;margin-left:auto}.entry-actions{display:flex;gap:12px;align-items:center}button{font:inherit;cursor:pointer}.save-button{border:0;border-radius:7px;background:#74283c;color:#fff7ee;padding:12px 19px;font-size:13px;font-weight:500;box-shadow:0 3px 5px #74283c14}.save-button span{margin-left:14px}.save-button:disabled{opacity:.45;cursor:default}.cancel-button{background:none;border:0;padding:12px;color:#787368;font-size:13px}.entry-meta{justify-content:center;gap:18px;margin-top:13px;margin-bottom:16px}.entry-date{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#756f63}.entry-details{position:relative;font-size:12px}.entry-details summary{cursor:pointer;color:#71695b;padding:8px;list-style:none}.entry-details summary::-webkit-details-marker{display:none}.details-panel{position:absolute;top:36px;right:0;z-index:35;background:#fffaf1;border:1px solid #ddd4c6;border-radius:10px;padding:20px;box-shadow:0 12px 35px #45352420;width:300px;display:grid;gap:12px}.details-panel label{display:grid;gap:6px;font-size:12px;color:#6c6253}.details-panel input,.details-panel select{width:100%;padding:9px;border:1px solid #ded4c3;border-radius:5px;background:#fffcf7;color:#51483a}.location-button{background:#edf0e6;border:0;padding:9px;color:#5e6d56;border-radius:5px}.tag-list{display:flex;gap:6px;flex-wrap:wrap}.tag-list button{background:#ece8dc;border:0;border-radius:4px;padding:5px 8px}.entry-notice{margin:14px auto;gap:12px;background:#f8edda;border:1px solid #e2d5be;border-radius:8px;padding:14px 18px;font-size:13px;max-width:960px}.entry-notice button{border:0;background:transparent;color:#74283c;text-decoration:underline;white-space:nowrap}.loading-page{text-align:center;padding:150px 0;font:italic 24px Georgia,serif;color:#827663}button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #8b4859;outline-offset:4px}
 @media(max-width:767px){.journal-desk{padding:12px 14px 36px}.entry-header{gap:8px;flex-wrap:wrap}.entry-status{order:3;width:100%;text-align:center;font-size:10px}.entry-actions{margin-left:auto;gap:4px}.save-button{padding:11px 14px}.entry-meta{margin:8px 0 14px;gap:5px}.details-panel{right:-5px;width:280px}.entry-notice{font-size:12px}.back-link{font-size:12px}}
-.compact-date{text-align:center;color:#7d735f;font-size:12px;letter-spacing:.07em;margin:0 0 18px}.details-fields{display:grid;gap:18px}.details-fields label{display:grid;gap:7px;font-size:14px}.details-fields input,.details-fields select{width:100%;font-size:16px;min-height:48px;padding:10px;border:1px solid #d7ccba;border-radius:6px;background:#fffaf1}.details-fields button{min-height:44px}
-@media(max-width:959px){.journal-desk{padding:12px;min-height:100dvh}.compact-date{display:none}}
+.details-fields{display:grid;gap:18px}.details-fields label{display:grid;gap:7px;font-size:14px}.details-fields input,.details-fields select{width:100%;font-size:16px;min-height:48px;padding:10px;border:1px solid #d7ccba;border-radius:6px;background:#fffaf1}.details-fields button{min-height:44px}
+@media(max-width:959px){.journal-desk{padding:12px;min-height:100dvh}}
 </style>
 
 <style scoped>.journal-tracker-links{max-width:960px;margin:15px auto;padding:12px 17px;background:#f7f2e7;border:1px solid #d3c5aa;border-radius:6px;display:grid;gap:7px;color:#8c795a}.journal-tracker-links>span{font-size:10px}.journal-tracker-links>div{display:flex;align-items:center;gap:12px}.journal-tracker-links a{display:flex;align-items:center;min-height:44px;font-size:13px;color:#74283c}.journal-tracker-links button{margin-left:auto;min-width:44px;min-height:44px;font-size:23px;color:#895365}</style>
 
-<style scoped>.draft-copy{width:100%;min-height:280px;padding:16px;font-size:16px;border:1px solid var(--vintage-line,#cab18b);background:var(--vintage-card,#fbf2df);resize:vertical}.compact-date span{text-transform:capitalize}</style>
+<style scoped>.draft-copy{width:100%;min-height:280px;padding:16px;font-size:16px;border:1px solid var(--vintage-line,#cab18b);background:var(--vintage-card,#fbf2df);resize:vertical}</style>
 
-<style scoped>.entry-share{max-width:1320px;margin:0 auto 16px;display:flex;justify-content:flex-end}.entry-share button{min-height:44px;padding:10px 16px;font-size:14px;border:1px solid #d7c7b3;border-radius:5px;background:#fdfaf5;color:#704624}.entry-share button:focus-visible{outline:2px solid #a6773f;outline-offset:3px}</style>
+<style scoped>
+.journal-desk{
+  min-height:100dvh;
+  background-color:var(--vintage-page,#f3eee4);
+  background-image:radial-gradient(#98795224 .8px,transparent 1px);
+  background-size:16px 16px;
+}
+.journal-desk :deep(.notebook-header){
+  background:var(--vintage-card,#fdfaf5);
+  border-bottom:1px solid #9d816c44;
+}
+.journal-desk :deep(.notebook-header .primary){
+  color-scheme:light;background:#245e58;color:#fffaf1;font-weight:600;border-radius:9px;
+}
+.journal-desk :deep(.notebook-header .primary:enabled:hover){background:#184842}
+.journal-desk :deep(.notebook-header .share-control){
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  color:inherit;background:transparent;min-width:44px;
+}
+.share-control svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}
+.journal-desk :deep(.notebook-header :is(.secondary,.share-control,.more):hover){background:#a38c701c}
+.byline{min-width:0;display:flex;align-items:center;gap:10px;font-size:13px}
+.byline span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.byline span+span{border-left:1px solid #96795e66;padding-left:10px}
+.byline .role{text-transform:capitalize}
+.byline .last-editor{flex:1 1 auto}
+.byline span:not(.last-editor){flex-shrink:0}
+@media(min-width:960px){
+ .journal-desk{padding:0 24px 32px}
+ .journal-desk :deep(.notebook-header){
+   max-width:none;margin:0 -24px 24px;min-height:70px;padding:8px clamp(24px,3vw,64px);gap:6px;
+ }
+ .journal-desk :deep(.back){font:600 25px 'Crimson Text',Georgia,serif;margin-right:18px}
+ .journal-desk :deep(.save-status){flex:none;margin-right:14px}
+ .byline{border-left:1px solid #96795e66;padding-left:20px;margin-right:16px}
+}
+@media(max-width:959px){
+ .share-control span,.byline{display:none}
+ .journal-desk :deep(.notebook-header){margin-bottom:8px}
+}
+</style>
 
-<style scoped>.entry-context,.trip-actions{display:flex;align-items:center;gap:12px;max-width:1020px;margin:0 auto 12px}
-.entry-context .entry-share{margin:0 0 0 auto;flex:none}
-.compact-date{overflow-wrap:anywhere;margin:0;color:#685843;text-align:left}
-@media(max-width:959px){.entry-context{max-width:700px}.entry-context .entry-share button{padding:6px 10px;font-size:13px}.entry-context .compact-date{display:block;font-size:12px;letter-spacing:normal}.compact-date span{display:none}}</style>
+<style scoped src="../components/journal/entry-details.css"></style>

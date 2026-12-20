@@ -52,6 +52,7 @@ test('journal index filters across batches, uses local artwork and restores once
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/journal')
   await expect(page.getByText('101 entries')).toBeVisible()
+  await page.screenshot({path:'test-results/evidence/journal-index.png'})
   expect(f.batches).toEqual([0,100])
   expect(f.mediaRequests).toBe(0)
   await expect(page.locator('article')).toHaveCount(12)

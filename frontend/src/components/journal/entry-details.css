@@ -1,0 +1,109 @@
+.details-fields {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  color: #453b36;
+  overflow-wrap: anywhere;
+}
+
+.details-fields > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@container (min-width: 410px) {
+  .details-fields > label:has(input[type="date"], optgroup) {
+    grid-column: span 1;
+  }
+}
+
+.details-fields > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-content: start;
+  font: 600 18px/1.2 'Crimson Text', Georgia, serif;
+}
+
+.details-fields label:has(small) {
+  padding: 12px 14px;
+  border-left: 3px solid #39776e;
+  border-radius: 2px 10px 10px 2px;
+  background: light-dark(#32756b0f, #96c9be13);
+}
+
+.details-fields label small {
+  font: 400 13px/1.45 'Inter', system-ui, sans-serif;
+  color: #62564c;
+}
+
+.details-fields label :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 11px;
+  border: 1px solid light-dark(#a79882, #988a7c);
+  border-radius: 7px;
+  background: #fffdf6;
+  font: 400 16px/1.4 'Inter', system-ui, sans-serif;
+  color: #403936;
+  text-overflow: ellipsis;
+}
+
+.details-fields input::placeholder {
+  color: #77695e;
+  opacity: 1;
+}
+
+.details-fields .location-button,
+.details-fields .tag-list button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font: 600 14px/1.35 'Inter', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.details-fields .location-button {
+  justify-self: start;
+  margin-top: -8px;
+  color: #245e58;
+  background: light-dark(#32756b0c, #96c9be12);
+}
+
+.details-fields .tag-list {
+  gap: 8px;
+  margin-top: -6px;
+}
+
+.details-fields .tag-list:empty { display: none }
+
+.details-fields .tag-list button {
+  max-width: 100%;
+  background: light-dark(#a6466212, #d4819917);
+  color: #85344e;
+  overflow-wrap: anywhere;
+}
+
+.details-fields button:enabled:hover { text-decoration: underline; text-underline-offset: 3px }
+.details-fields :disabled { cursor: not-allowed; opacity: .65 }
+.details-fields :is(button, input, select):focus-visible {
+  outline: 2px solid light-dark(#21655b, #9adacb);
+  outline-offset: 3px;
+}
+
+.details-fields > p {
+  margin: 0;
+  padding: 5px 0 12px;
+  border-bottom: 1px dashed #b4a58f;
+  font: 19px/1.4 'Crimson Text', Georgia, serif;
+}
+
+.details-fields > p[role="alert"] {
+  padding: 0;
+  border: 0;
+  color: #8c2e45;
+  font: 500 14px/1.5 'Inter', system-ui, sans-serif;
+}

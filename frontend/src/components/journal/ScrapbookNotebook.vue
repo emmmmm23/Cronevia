@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import JournalPostcard from './JournalPostcard.vue'
+import { animate } from 'animejs'
 import PaperDesigner from './PaperDesigner.vue'
 import SketchSticker from './SketchSticker.vue'
 import JournalTools from './JournalTools.vue'
@@ -15,11 +17,27 @@ import { scrapbookError } from '@/services/scrapbook-errors'
 import type { Media } from '@/types'
 import { constrainElement, emptyLayout, validateScrapbook, type ScrapbookElement, type ScrapbookLayout, type PhotoFrame } from '@/types/scrapbook'
 
-const props = withDefaults(defineProps<{ modelValue: ScrapbookLayout; title: string; text: string; viewMode?: boolean; userId?: string; entryId?: string | null; resource: 'journal' | 'memories'; media?: Media[]; disabled?: boolean }>(), { media: () => [] })
+const props = withDefaults(defineProps<{ dateLabel?: string; modelValue: ScrapbookLayout; title: string; text: string; viewMode?: boolean; userId?: string; entryId?: string | null; resource: 'journal' | 'memories'; media?: Media[]; disabled?: boolean }>(), { media: () => [] })
 const emit = defineEmits<{ 'update:modelValue': [ScrapbookLayout]; 'update:title': [string]; 'update:text': [string]; 'dirty-change': [boolean]; 'busy-change': [boolean] }>()
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 const layout = ref<ScrapbookLayout>(clone(props.modelValue || emptyLayout()))
 const decorate = ref(false), activePage = ref('page-left'), selectedId = ref<string | null>(null)
+const wordCount = computed(() => props.text.trim().match(/\S+/g)?.length ?? 0)
+const modeBar = ref<HTMLElement | null>(null)
+const stickerPanel = ref<HTMLElement | null>(null)
+const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+watch(decorate, (_, __, cleanup) => {
+  if (props.resource !== 'journal' || reduceMotion.value) return
+  const icon = modeBar.value?.querySelector('button[aria-pressed=true] svg')
+  if (!icon) return
+  const pop = animate(icon, { scale: [0.75, 1.12, 1], rotate: [-14, 6, 0], duration: 260, ease: 'outQuad' })
+  cleanup(() => pop.revert())
+}, { flush: 'post' })
+watch(stickerPanel, (panel, _, cleanup) => {
+  if (!panel || reduceMotion.value) return
+  const entrance = animate(panel, { y: [8, 0], opacity: [0.5, 1], duration: 210, ease: 'outCubic' })
+  cleanup(() => entrance.revert())
+}, { flush: 'post' })
 useEditingViewport()
 const wideTools=useMediaQuery('(min-width:1280px)')
 const libraryOpen=ref(false), panelSection=ref<'library'|'selection'>('library')
@@ -50,13 +68,21 @@ watch(favoriteKey, key => {
   } catch { favorites.value = [] }
 }, { immediate: true })
 const groups = computed(() => ['All', 'Favorites', ...new Set(builtins.value.map(a=>a.group))])
+// Put illustrated local favorites alongside the simple shapes on the first sheet.
+const featured = ['gumamela','camera','coffee','banca','jeepney','heart','halo-halo','tape','butterfly','mayon','pencil','sampaguita']
+const stickerRank = (path: string) => {
+  const index = featured.findIndex(name => path.endsWith(name + '-01.svg'))
+  return index < 0 ? featured.length : index
+}
 const visibleStickers = computed(() => {
   const words = search.value.trim().toLowerCase().split(/\s+/)
-  return builtins.value.filter(a => {
+  const matches = builtins.value.filter(a => {
     if (group.value === 'Favorites' ? !favorites.value.includes(a.id) : group.value !== 'All' && group.value !== a.group) return false
     const terms = [a.name, a.group, a.keywords, a.storage_path].join(' ').toLowerCase()
     return words.every(word => terms.includes(word))
   })
+  if (group.value !== 'All' || search.value.trim()) return matches
+  return matches.sort((a, b) => stickerRank(a.storage_path) - stickerRank(b.storage_path))
 })
 const selectedArt = computed(() => selected.value && builtins.value.find(a => a.id === builtinArtwork(selected.value!)))
 function toggleFavorite() {
@@ -302,12 +328,12 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
 
 
 <template>
-  <section class="scrapbook" tabindex="-1" @keydown="keydown">
+  <section class="scrapbook" :class="{studio: resource === 'journal', editing: !viewMode}" tabindex="-1" @keydown="keydown">
     <div class="page-tabs" role="tablist" aria-label="Notebook pages"><button v-for="p in layout.pages" :key="p.id" role="tab" :aria-selected="activePage===p.id" :aria-controls="p.id" :tabindex="activePage===p.id?0:-1" @keydown="pageTabKey($event,p.id)" @click="selectPage(p.id)">{{p.id==='page-left'?'Story':'Keepsakes'}}</button></div>
-    <div v-if="!viewMode" class="workbench">
-      <div class="mode-switch" role="group" aria-label="Notebook mode">
-        <button :disabled="disabled" :aria-pressed="!decorate" @click="decorate=false;selectedId=null">Write</button>
-        <button :disabled="disabled" :aria-pressed="decorate" @click="startDecorating">Decorate</button>
+    <div v-if="!viewMode" class="workbench" role="group" aria-label="Notebook tools">
+      <div ref="modeBar" class="mode-switch" role="group" aria-label="Notebook mode">
+        <button :disabled="disabled" :aria-pressed="!decorate" @click="decorate=false;selectedId=null"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 12-12q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg>Write</button>
+        <button :disabled="disabled" :aria-pressed="decorate" @click="startDecorating"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-10ZM19 2v6m-3-3h6"/></svg>Decorate</button>
       </div>
       <div class="creative-tools">
         <JournalTools v-if="resource==='journal' && !decorate" :title="title" :text="text" :disabled="disabled"
@@ -322,10 +348,11 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
       </div>
       <div class="bench-actions">
         <template v-if="decorate"><button class="icon-button" aria-label="Undo" :disabled="!canUndo || disabled" @click="undo">↶</button><button class="icon-button" aria-label="Redo" :disabled="!canRedo || disabled" @click="redo">↷</button></template>
-        <label class="upload-button photo-upload"><span aria-hidden="true">＋</span> Add photo<input aria-label="Upload photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="disabled" multiple @change="choosePhoto" /></label>
+        <label class="upload-button photo-upload"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9" r="1.6"/></svg>Add photo<input aria-label="Upload photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="disabled" multiple @change="choosePhoto" /></label>
         <button class="icon-button help-button" aria-label="Keyboard help" :aria-expanded="showHelp" @click="showHelp=!showHelp">?</button>
       </div>
     </div>
+    <div class="notebook-stage">
     <AppSheet v-if="paperOpen && !viewMode" v-model="paperOpen" title="Paper & ink">
       <PaperDesigner :model-value="layout.paper" :disabled="disabled" @update:model-value="setPaper" />
       <template #footer><button class="paper-done" @click="paperOpen=false">Done</button></template>
@@ -345,15 +372,15 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
           <article v-for="(page,index) in layout.pages" :key="page.id" :id="page.id" class="paper" :class="{active:decorate && activePage===page.id,current:activePage===page.id,right:index===1}" :aria-label="index===0?'Left notebook page':'Right notebook page'" @pointerdown.self="activePage=page.id;selectedId=null">
             <div class="writing" @pointerdown="activePage=page.id;selectedId=null">
               <template v-if="index===0">
-                <span class="eyebrow">{{resource==='journal'?'The everyday, remembered':'A memory to keep'}}</span>
-                <h1 v-if="viewMode">{{title}}</h1><textarea v-else rows="1" aria-label="Title" class="title" :value="title" maxlength="255" :disabled="disabled" :readonly="decorate" :tabindex="decorate?-1:0" @input="emit('update:title',($event.target as HTMLInputElement).value)" placeholder="Today, in a few words…" />
+                <span class="eyebrow">{{resource==='journal' ? dateLabel || 'Journal' : 'A memory to keep'}}</span>
+                <h1 v-if="viewMode">{{title}}</h1><textarea v-else rows="1" aria-label="Title" class="title" :value="title" maxlength="255" :disabled="disabled" :readonly="decorate" :tabindex="decorate?-1:0" @input="emit('update:title',($event.target as HTMLInputElement).value)" placeholder="Give today a title…" />
                 <div v-if="viewMode" class="story" tabindex="0" aria-label="Your story">{{text}}</div>
-                <textarea v-else aria-label="Your story" :value="text" :disabled="disabled" :readonly="decorate" :tabindex="decorate?-1:0" @input="emit('update:text',($event.target as HTMLTextAreaElement).value)" placeholder="Start anywhere. A place, a feeling, a little thing you want to remember." />
+                <textarea v-else aria-label="Your story" :value="text" :disabled="disabled" :readonly="decorate" :tabindex="decorate?-1:0" @input="emit('update:text',($event.target as HTMLTextAreaElement).value)" placeholder="What do you want to remember?" />
               </template>
               <template v-else>
                 <span class="eyebrow keepsake-label">Keepsakes</span>
-                <p class="caption">The little things.</p>
-                <div v-if="!page.elements.length && !viewMode" class="empty-keepsakes"><span class="empty-photo" aria-hidden="true"><svg viewBox="0 0 80 60" fill="none"><path d="M10 45 30 24l16 16 11-12 15 17" stroke="currentColor" stroke-width="1.3"/><circle cx="55" cy="16" r="5" stroke="currentColor" stroke-width="1.3"/></svg></span><p>A photo. A sticker.<br>A little piece of your day.</p><button :disabled="disabled" @click="activePage='page-right';startDecorating()">Add a keepsake <span aria-hidden="true">↗</span></button></div>
+                <p class="caption">Bits &amp; pieces</p>
+                <div v-if="!page.elements.length && !viewMode" class="empty-keepsakes"><JournalPostcard/><p>Photos, stickers or a sketch</p><button :disabled="disabled" @click="activePage='page-right';startDecorating()">Add a keepsake <span aria-hidden="true">↗</span></button></div>
                 <slot name="right" />
               </template>
             </div>
@@ -367,10 +394,10 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
             </div>
           </article>
         </div>
-        <div v-if="!viewMode" class="book-footer"><p class="book-caption">{{decorate?'Small details, your own way.':'No perfect words needed. Just yours.'}}</p><button class="compact-help" aria-label="Keyboard help" :aria-expanded="showHelp" @click="showHelp=!showHelp">Shortcuts</button></div>
+        <div v-if="!viewMode" class="book-footer"><p class="book-caption">{{decorate ? 'Select a decoration to move or resize it.' : wordCount ? wordCount + (wordCount === 1 ? ' word' : ' words') : ''}}</p><button class="compact-help" aria-label="Keyboard help" :aria-expanded="showHelp" @click="showHelp=!showHelp">Shortcuts</button></div>
       </div>
-      <AppSheet v-if="decorate && !viewMode" v-model="libraryOpen" :docked="wideTools" :title="panelSection==='selection'?'Adjust decoration':'Sticker collection'"><div class="tools-panel" aria-label="Decorating tools">
-        <div class="panel-heading"><span class="eyebrow">A little collection</span><h2>Make it yours</h2></div>
+      <AppSheet v-if="decorate && !viewMode" v-model="libraryOpen" :docked="wideTools" :title="panelSection==='selection'?'Adjust decoration':'Sticker collection'"><div ref="stickerPanel" class="tools-panel" aria-label="Decorating tools">
+        <div class="panel-heading"><h2>Sticker box</h2><img src="/stickers-builtin/butterfly-01.svg" alt="" width="42" height="42"/></div>
         <div class="page-picker" role="group" aria-label="Active page">
           <button v-for="p in layout.pages" :key="p.id" :aria-pressed="activePage===p.id" @click="selectPage(p.id)">{{p.id==='page-left'?'Left page':'Right page'}}</button>
         </div>
@@ -412,6 +439,7 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
         <button class="done-decorating" @click="decorate=false;selectedId=null">Done Decorating</button>
       </div></AppSheet>
     </div>
+    </div>
   </section>
 </template>
 
@@ -420,7 +448,7 @@ defineExpose({ prepareSave, markSaved, reset, writeStory })
 .scrapbook{color:#4d483e;max-width:1320px;margin:auto;font-family:'Inter',sans-serif}
 button,.upload-button{font:inherit;font-size:12px;cursor:pointer}button{color:inherit}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible,.decoration:focus-visible{outline:2px solid #9b5d6c;outline-offset:4px}
 .workbench{display:flex;align-items:center;gap:16px;max-width:1020px;margin:0 auto 26px;min-height:42px}
-.mode-switch{display:flex;background:#dfdfd3;border:1px solid #d5d6c8;border-radius:8px;padding:3px;gap:2px}.mode-switch button{background:none;border:0;padding:9px 19px;border-radius:5px;font-size:12px}.mode-switch button[aria-pressed=true]{background:#fffdf7;box-shadow:0 1px 4px #47423014;color:#702d3e}.mode-note{font:18px 'Caveat',cursive;color:#868475}.bench-actions{display:flex;gap:8px;align-items:center;margin-left:auto}.icon-button{height:36px;width:36px;border:0;background:none;font-size:23px;color:#767267;border-radius:6px}.icon-button:hover{background:#e3ded1}.help-button{font:13px Georgia,serif;border:1px solid #cbc4b5;border-radius:50%;width:25px;height:25px;margin-left:10px}.upload-button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border:1px solid #d7cfc1;border-radius:6px;padding:8px 12px;background:#f4f0e7;color:#5b6354}.upload-button input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.upload-button:focus-within{outline:2px solid #9b5d6c;outline-offset:3px}.photo-upload>span{font-size:19px}
+.mode-switch{display:flex;background:#dfdfd3;border:1px solid #d5d6c8;border-radius:8px;padding:3px;gap:2px}.mode-switch button{background:none;border:0;padding:9px 19px;border-radius:5px;font-size:12px}.mode-switch button[aria-pressed=true]{background:#fffdf7;box-shadow:0 1px 4px #47423014;color:#702d3e}.mode-note{font:18px 'Caveat',cursive;color:#868475}.bench-actions{display:flex;gap:8px;align-items:center;margin-left:auto}.icon-button{height:36px;width:36px;border:0;background:none;font-size:23px;color:#767267;border-radius:6px}.icon-button:hover{background:#e3ded1}.help-button{font:13px Georgia,serif;border:1px solid #cbc4b5;border-radius:50%;width:25px;height:25px;margin-left:10px}.upload-button{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border:1px solid #d7cfc1;border-radius:6px;padding:8px 12px;background:#f4f0e7;color:#5b6354}.upload-button input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.upload-button:focus-within{outline:2px solid #9b5d6c;outline-offset:3px}.photo-upload svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .keyboard-help{max-width:1020px;margin:0 auto 20px;padding:16px 20px;background:#f8f5ed;border:1px solid #dcd4c5;border-radius:8px;font-size:12px;line-height:1.8;color:#766e5f}.keyboard-help strong{font-weight:500;color:#625447}.friendly-notice{padding:14px;background:#faf0df;border-radius:8px;font-size:12px}
 .workspace{display:grid;grid-template-columns:minmax(0,1fr);max-width:1020px;margin:auto;gap:28px;align-items:start}.workspace.with-tools{max-width:1320px;grid-template-columns:minmax(0,1fr) 252px}.book-area{min-width:0;padding:6px 0 0}.spread{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;position:relative;padding:6px 6px 9px;background:#8b8c73;border-radius:7px 12px 10px 7px;box-shadow:0 24px 45px -20px #4f40394a,0 7px 15px #4c423318,0 1px 2px #fff inset}
 .spread:before{content:'';position:absolute;inset:10px 7px 3px;background:repeating-linear-gradient(0deg,#c8c0ad 0 1px,#eee8d9 1px 3px);border-radius:2px 8px 6px 2px;box-shadow:0 2px 1px #6d604750}.spread:after{content:'';position:absolute;z-index:2;top:6px;bottom:9px;left:calc(50% - 14px);width:28px;background:linear-gradient(90deg,transparent,#63574115 30%,#5e4c3e25 48%,#fffcf74d 54%,#5e4c3e0b 75%,transparent);pointer-events:none}
@@ -431,7 +459,7 @@ button,.upload-button{font:inherit;font-size:12px;cursor:pointer}button{color:in
 .title::placeholder{color:#8b7963;opacity:1}
 .story,textarea:not(.title){flex:1;min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:4.2cqw/1.8 'Crimson Text',Georgia,serif;background:repeating-linear-gradient(transparent 0 calc(7.56cqw - 1px),#aa94701a calc(7.56cqw - 1px) 7.56cqw);border:0;resize:none;width:100%;padding:0;color:#594f40;scrollbar-width:thin;scrollbar-color:#c9bea6 transparent}
 textarea:not(.title)::placeholder{color:#b0a48e;opacity:1}textarea:focus,.title:focus{outline:none}.title:focus-visible,textarea:focus-visible{box-shadow:inset 0 -1px #9b5d6c50}.caption{font:5.5cqw/1.3 'Caveat','Segoe Print',cursive;color:#869071;margin:-1.5cqw 0 0;transform:rotate(-2deg)}.page-number{position:absolute;bottom:4%;left:10%;font:2cqw Georgia,serif;color:#b9ab91}.right .page-number{left:auto;right:10%}.keepsake-label{color:#90866e}
-.empty-keepsakes{margin:auto;align-self:center;text-align:center;max-width:80%;color:#aa9f87;transform:translateY(-8%)}.empty-keepsakes p{font:3.8cqw/1.55 'Caveat',cursive;margin:5cqw 0 3cqw}.empty-keepsakes button{border:0;background:none;color:#7f846e;font-size:2.6cqw;padding:2cqw}.empty-photo{display:block;width:25cqw;height:29cqw;margin:auto;transform:rotate(-9deg);border:1px solid #c7bfa944;background:linear-gradient(#e9e4d34a,#f6f1e4);box-shadow:2px 4px 8px #887a5710;padding:3cqw 2cqw 8cqw;position:relative}.empty-photo:before{content:'';position:absolute;top:-2cqw;left:6cqw;width:13cqw;height:5cqw;background:#c4cab24d;transform:rotate(4deg)}.empty-photo svg{color:#b4b39b;height:100%;width:100%}
+.empty-keepsakes{margin:auto;align-self:center;text-align:center;max-width:80%;color:#aa9f87;transform:translateY(-8%)}.empty-keepsakes p{font:3.8cqw/1.55 'Caveat',cursive;margin:5cqw 0 3cqw}.empty-keepsakes button{border:0;background:none;color:#7f846e;font-size:2.6cqw;padding:2cqw}
 .book-caption{text-align:center;font:18px 'Caveat',cursive;color:#8e8a77;padding-top:18px}
 .tools-panel{background:#f8f5ed;border:1px solid #dcd7ca;border-radius:10px;padding:20px 16px;box-shadow:0 8px 28px #54483a08;position:sticky;top:20px}.panel-heading{margin-bottom:18px}.panel-heading .eyebrow{font-size:9px}.panel-heading h2{font:400 25px 'Crimson Text',Georgia,serif;margin:5px 0 0;color:#695140}.page-picker{display:flex;background:#e9e9de;border-radius:6px;padding:3px;margin-bottom:18px}.page-picker button{width:50%;padding:8px;border:0;border-radius:4px;background:none;font-size:11px}.page-picker button[aria-pressed=true]{background:#fffdf6;color:#733548;box-shadow:0 1px 3px #59503b14}
 .library [role=tablist]{display:flex;justify-content:space-between;border-bottom:1px solid #dfd8c9;margin-bottom:12px}.library [role=tab]{padding:9px 2px;border:0;border-bottom:2px solid transparent;background:none;font-size:11px;color:#8d8270}.library [aria-selected=true]{color:#74283c;border-bottom-color:#94586a}.library-hint{font-size:10px;line-height:1.6;color:#9a8d7a;margin:12px 0}
@@ -470,7 +498,7 @@ button,.upload-button{touch-action:manipulation}
  .writing{position:relative;inset:auto;padding:28px 24px 55px;gap:16px;min-height:420px}.writing .eyebrow{font-size:10px}.title,h1{font-size:28px;line-height:1.2;min-height:34px;max-height:none;overflow:visible}
  .story,textarea:not(.title){font-size:18px;line-height:1.7;flex:none;min-height:210px;field-sizing:content;overflow:visible;background:repeating-linear-gradient(transparent 0 29.6px,#aa94701a 29.6px 30.6px)}.story{min-height:0}
  .title{field-sizing:content;overflow:hidden}.caption{font-size:27px;margin:0}.page-number{display:none}.book-caption{font-size:17px;padding:12px 0}.paper.active:after{display:none}
- .empty-keepsakes{margin:34px auto;transform:none}.empty-keepsakes p{font-size:22px;margin:18px 0}.empty-keepsakes button{font-size:16px;min-height:44px}.empty-photo{width:105px;height:120px;padding:12px 10px 25px}
+ .empty-keepsakes{margin:34px auto;transform:none}.empty-keepsakes p{font-size:22px;margin:18px 0}.empty-keepsakes button{font-size:16px;min-height:44px}
  .keyboard-help{font-size:14px}.friendly-notice{font-size:14px}.decoration-layer{min-height:0}
 }
 
@@ -518,3 +546,108 @@ button,.upload-button{touch-action:manipulation}
   .photo-upload,.mode-switch button{padding:8px}
 }
 </style>
+
+<style scoped>
+.mode-switch svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+.mode-switch button{display:flex;align-items:center;gap:7px}
+.studio .workbench{padding:6px 9px;background:var(--vintage-card,#fdfaf5);border:1px solid #ab926752;border-radius:13px;box-shadow:0 3px 6px #3423170a}
+.studio .mode-switch{padding:0;border:none;background:transparent}
+.studio .mode-switch button,.studio .photo-upload{border-radius:8px;font-weight:600}
+.studio .mode-switch button[aria-pressed=true],.page-picker button[aria-pressed=true],.tools-panel .done-decorating{
+ color-scheme:light;color:#fffdf6;background:#28625e;border-color:#28625e
+}
+.studio .mode-switch button:last-child[aria-pressed=true]{background:#8b3952}
+.studio .photo-upload{background:transparent;border-color:#ae987966}
+.studio .creative-tools>button:focus-visible,.studio button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+.studio .spread{background-color:#32665e;background-image:repeating-linear-gradient(90deg,#ffffff12 0 1px,transparent 1px 3px);box-shadow:0 3px 0 #183f3c,0 12px 24px #241b1226}
+.studio .paper.active:after{background:#bd594a}
+.studio .paper:not(.right) .eyebrow,.studio .keepsake-label{
+ align-self:flex-start;color-scheme:light;font:600 clamp(10px,2.3cqw,14px)/1.35 'Courier New',monospace;
+ letter-spacing:.065em;color:#884237;background:#f7d9c5;padding:.32em .8em;transform:rotate(-1deg);
+ clip-path:polygon(0 0,100% 0,98% 23%,100% 50%,98% 80%,100% 100%,0 100%,2% 71%,0 44%,2% 21%)
+}
+.studio .keepsake-label{background:#cde2d5;color:#285b54;transform:rotate(1deg)}
+.studio .spread:not(.custom-paper) .right{background-image:radial-gradient(#9d8a6840 .8px,transparent 1px);background-size:15px 15px}
+.studio .spread:not(.custom-paper) .caption{color:#315f57}
+.studio .spread:not(.custom-paper) .title::placeholder{color:#705042}
+.studio .spread:not(.custom-paper) textarea:not(.title)::placeholder{color:#776554}
+.studio .spread:not(.custom-paper) :is(.story,textarea:not(.title)){
+ background:linear-gradient(to top,#648a9b38 1px,transparent 1px) 0 0 / 100% 1lh local
+}
+.studio .title{scrollbar-width:none}
+.studio .page-number{color:#776754}
+.empty-keepsakes{width:100%;color:#574538;transform:translateY(-5%)}
+.empty-keepsakes .postcard{width:83%;margin:auto}
+.empty-keepsakes p{font-size:clamp(18px,4.3cqw,26px);margin:3cqw 0 2cqw}
+.empty-keepsakes button{border-radius:6px;border:1px solid #567e7277;color:#205951;background:#fffdf6b0;min-height:44px;padding:8px 16px;font:600 14px system-ui,sans-serif}
+.empty-keepsakes button:hover{background:#d6e9dc}
+.book-caption{font:13px/1.5 system-ui,sans-serif;color:#685747}
+.panel-heading{display:flex;align-items:center;justify-content:space-between}
+.panel-heading h2{font:600 26px/1.1 'Crimson Text',Georgia,serif;margin:0}
+.panel-heading img{transform:rotate(15deg)}
+.sticker-grid{color-scheme:light;background:#fff8e9;border-radius:9px;padding:8px;margin:0;gap:5px;background-image:radial-gradient(#96734333 .7px,transparent 1px);background-size:10px 10px}
+.sticker-grid button{border:0;background:none;padding:3px}
+.sticker-grid img{filter:drop-shadow(0 2px 1px #39210e26)}
+.sticker-grid button:is(:hover,:focus-visible){background:#eddcc4;outline-color:#733548}
+.tools-panel .done-decorating{min-height:44px;font-weight:600}
+@media(min-width:1280px){.studio:has(.with-tools) .workbench{max-width:1320px}}
+@media(max-width:959px){
+ .studio .workbench{padding:5px}
+ .studio .mode-switch button{gap:4px}
+ .studio .creative-tools{border-top:1px solid #ad987a44;padding-top:4px}
+ .empty-keepsakes{margin:20px auto 0;transform:none}
+ .empty-keepsakes .postcard{max-width:232px}
+ .panel-heading{display:none}
+}
+@media(max-width:420px){.mode-switch svg{display:none}.studio .photo-upload,.studio .mode-switch button{font-size:13px;padding-inline:7px}}
+</style>
+
+<style scoped>
+.notebook-stage{min-width:0}
+.studio .workbench{box-shadow:0 3px 0 #644a3012,0 9px 22px #3528200c}
+.studio .workbench button,.studio .photo-upload{cursor:pointer}
+.studio .workbench button:disabled{cursor:default}
+.studio .workbench :is(button:not([aria-pressed=true]):enabled,.photo-upload):hover{background:#b4957126}
+.studio .workbench :is(button,.photo-upload) svg{flex-shrink:0;stroke-width:1.65}
+.studio .workbench .creative-tools>button:nth-last-child(1) svg{color:light-dark(#a43d51,#ffb9be)}
+.studio .workbench .creative-tools>button:nth-last-child(2) svg{color:light-dark(#87551b,#efc381)}
+.studio .creative-tools :deep(.tool:nth-child(2) svg){color:light-dark(#306955,#a6d5bf)}
+.studio .creative-tools :deep(.tool:first-child svg){color:light-dark(#664e96,#c5b6ef)}
+@media(min-width:1120px){
+  .studio.editing{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:start;gap:24px;max-width:1140px}
+  .studio.editing:has(.with-tools){max-width:1448px}
+  .studio .book-area{padding-top:0}
+  .studio .workbench{
+    position:sticky;top:14px;flex-direction:column;align-items:stretch;
+    margin:0;width:100%;padding:7px;gap:8px;max-height:calc(100dvh - 28px);
+    overflow:auto;scrollbar-width:thin;border-radius:16px;
+  }
+  .studio .mode-switch,.studio .creative-tools{flex-direction:column;align-items:stretch;gap:3px}
+  .studio .creative-tools{padding:8px 0;border-block:1px solid #a689693d}
+  .studio .bench-actions{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+  .studio .workbench :is(.mode-switch button,.creative-tools>button,.photo-upload),
+  .studio .creative-tools :deep(.tool){
+    flex-direction:column;justify-content:center;align-items:center;gap:5px;min-height:62px;
+    font:500 12px/1.15 Inter,system-ui,sans-serif;padding:6px 0;border:0;border-radius:10px;
+  }
+  .studio .creative-tools :deep(.tool span){font-size:11px}
+  .studio .workbench :is(button,.photo-upload) svg,.studio .creative-tools :deep(.tool svg){width:22px;height:22px}
+  .studio .workbench .photo-upload{width:100%;order:-1}
+  .studio .bench-actions .help-button{margin:3px 20px 6px}
+  .studio .mode-switch button[aria-pressed=true]{font-weight:650}
+}
+@media(max-width:959px){
+ .studio .workbench{margin:0 auto 10px;gap:4px}
+ .studio .mode-switch{flex:1}
+ .studio .mode-switch button{justify-content:center;flex:1}
+ .studio .photo-upload{border:0;min-height:44px}
+ .studio .page-tabs{margin-bottom:8px;border:none}
+ .studio .page-tabs button{font:600 17px 'Crimson Text',Georgia,serif;border:none;border-radius:6px}
+ .studio .page-tabs button[aria-selected=true]{background:#90724a1c}
+ .studio .creative-tools{justify-content:space-around}
+ .studio .creative-tools>button,.studio .creative-tools :deep(.tool){flex:1;padding-inline:2px}
+}
+@media(max-width:359px){.studio .photo-upload svg{display:none}}
+</style>
+
+<style scoped src="./sticker-box.css"></style>

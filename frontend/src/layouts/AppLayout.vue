@@ -1,6 +1,6 @@
 <template>
   <div class="desk" :style="{ '--section': activeTab?.paper ?? '#d8cba6' }">
-    <div v-if="journalEditor" class="journal-brand"><RouterLink to="/journal" aria-label="Cronevia journal">Cronevia<span aria-hidden="true">.</span></RouterLink><span>Your days, kept close.</span></div>
+    <div v-if="journalEditor" v-show="!String(route.name).startsWith('journal.')" class="journal-brand"><RouterLink to="/journal" aria-label="Cronevia journal">Cronevia<span aria-hidden="true">.</span></RouterLink><span>Your days, kept close.</span></div>
 
     <div v-else class="binder">
       <header role="banner" class="binder-head">
