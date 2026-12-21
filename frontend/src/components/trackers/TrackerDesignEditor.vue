@@ -63,96 +63,94 @@ async function upload(kind:'background'|'sticker',event?:Event){
  </div>
 </div></template>
 <style scoped>
-/* A small design studio: live page on one side, tactile pickers on the other.
-   Paper objects keep their own colors in every theme. */
-.design-editor{--ink:#1d2340;--face:#fffaf0;--hi:#ffcc33;display:grid;gap:22px;color-scheme:light;--theme-light-surface:initial;color:#1d2340}
-.design-editor .studio-preview,.design-editor .studio-controls{display:grid;gap:18px;min-width:0;align-content:start}
+/* A small design studio in fine-stationery style: the live page on one
+   side, quiet picture tiles and colour chips on the other. Paper objects
+   keep their own colors in every theme. */
+.design-editor{display:grid;gap:24px;color-scheme:light;--theme-light-surface:initial;color:#1f2a44}
+.design-editor .studio-preview,.design-editor .studio-controls,.design-editor .design-controls{display:grid;gap:20px;min-width:0;align-content:start}
 .design-editor .studio-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .design-editor .studio-bar .form-help{flex:1 1 220px;margin:0}
-.design-editor .form-help{font-size:14px;line-height:1.55;color:#4a3b2c}
-.design-editor .studio-title,.design-editor .tile-picker legend,.design-editor .heading-field{margin:0 0 10px;padding:0;font:800 19px/1.1 'Big Shoulders Display',Inter,sans-serif;letter-spacing:.02em;color:#1d2340}
-.design-editor .design-controls{display:grid;gap:18px;min-width:0}
+.design-editor .form-help{font-size:14px;line-height:1.55;color:#5b4834}
+.design-editor .studio-title,.design-editor .tile-picker legend,.design-editor .studio-controls label.heading-field{margin:0 0 10px;padding:0;font:400 19px/1.2 'IM Fell English',Georgia,serif;color:#1f2a44}
 .design-editor .tile-picker{margin:0;padding:0;border:0;min-width:0}
 
-/* Keys */
-.design-editor .design-history{display:flex;gap:8px}
+/* Buttons */
+.design-editor .design-history{display:flex;gap:6px}
 .design-editor .design-history button,.design-editor .decoration-controls button,.design-editor .design-uploads .file-button,.design-editor .design-uploads button,.design-editor .studio-error button{
- display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 16px;
- border:2px solid #1d2340;border-radius:14px;background:#fffaf0;color:#1d2340;font:700 15px Inter,sans-serif;cursor:pointer;
- box-shadow:0 4px 0 #1d2340;transition:transform .09s ease,box-shadow .09s ease,background-color .15s}
-.design-editor .design-history button:hover:not(:disabled),.design-editor .decoration-controls button:hover,.design-editor .design-uploads .file-button:hover,.design-editor .design-uploads button:hover{background:#fff0c2}
-.design-editor .design-history button:active:not(:disabled),.design-editor .decoration-controls button:active,.design-editor .design-uploads .file-button:active,.design-editor .design-uploads button:active{transform:translateY(4px);box-shadow:0 0 0 #1d2340}
-.design-editor .design-history button:disabled{opacity:.4;cursor:not-allowed;box-shadow:0 2px 0 #1d2340}
-.design-editor .design-uploads .remove-key,.design-editor .decoration-controls .remove-key{color:#b0361d}
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 14px;
+ border:1px solid #bfa97c;border-radius:10px;background:#fbf6ea;color:#1f2a44;font:600 14px Inter,sans-serif;cursor:pointer;
+ box-shadow:inset 0 -2px 0 #ecdfc3;transition:background-color .18s,border-color .18s}
+.design-editor .design-history button:hover:not(:disabled),.design-editor .decoration-controls button:hover,.design-editor .design-uploads .file-button:hover,.design-editor .design-uploads button:hover{border-color:#8f7749;background:#fffaf0}
+.design-editor .design-history button:disabled{opacity:.45;cursor:not-allowed}
+.design-editor :is(.design-history,.decoration-controls,.design-uploads,.studio-error) button:focus-visible{outline:2px solid #1f2a44;outline-offset:3px}
+.design-editor .remove-key{color:#9a2f22!important}
 
 /* Live page */
-.design-canvas{overflow:visible;border-radius:6px;box-shadow:0 0 0 2px #1d2340,0 8px 0 0 #1d234026}
+.design-canvas{overflow:visible;border-radius:4px;box-shadow:0 0 0 1px #d9c9a6,0 18px 30px -22px #3b291b99}
 .design-canvas :deep(.paper-heading){margin-inline:18px;min-height:150px}
 .design-canvas :deep(.paper-content){display:block}
 .design-page-placeholder{height:300px;display:grid;grid-template-rows:40px repeat(8,1fr)}
 .design-page-placeholder p{font:18px Caveat,cursive;color:#8a7a5e;text-align:center}
 .design-page-placeholder>div{border-bottom:1px solid #c8c7ac66}
 
-/* Sticker tray: a drawer of tokens */
-.design-editor .sticker-tray{padding:14px;border-radius:18px;background:#1f5f57;box-shadow:inset 0 3px 0 #123b36}
-.design-editor .sticker-tray .studio-title{color:#fff6df}
-.design-editor .design-stickers{display:flex;gap:10px;flex-wrap:wrap}
-.design-editor .design-stickers button{display:grid;place-items:center;width:54px;height:54px;padding:6px;border:2px solid #1d2340;border-radius:16px;background:#fffaf0;color:#1d2340;font-size:26px;cursor:pointer;box-shadow:0 4px 0 #0f2a26;transition:transform .12s ease,box-shadow .12s ease}
-.design-editor .design-stickers button:hover{transform:translateY(-2px) rotate(-4deg);box-shadow:0 6px 0 #0f2a26}
-.design-editor .design-stickers button:active{transform:translateY(4px);box-shadow:0 0 0 #0f2a26}
-.design-editor .design-stickers img{width:36px;height:36px;object-fit:contain}
+/* Sticker drawer */
+.design-editor .sticker-tray{padding:14px 14px 16px;border:1px solid #d9c9a6;border-radius:12px;background:#f1e6cf;box-shadow:inset 0 1px 3px #6b532a26}
+.design-editor .design-stickers{display:flex;gap:8px;flex-wrap:wrap}
+.design-editor .design-stickers button{display:grid;place-items:center;width:50px;height:50px;padding:6px;border:1px solid #d9c9a6;border-radius:10px;background:#fffcf5;color:#1f2a44;font-size:24px;cursor:pointer;box-shadow:0 1px 0 #d9c9a6;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.design-editor .design-stickers button:hover{transform:translateY(-2px);border-color:#9c8656;box-shadow:0 6px 12px -8px #3b291b88}
+.design-editor .design-stickers button:focus-visible{outline:2px solid #1f2a44;outline-offset:2px}
+.design-editor .design-stickers img{width:34px;height:34px;object-fit:contain}
 
-/* Picture tiles for paper and lettering */
+/* Picture tiles */
 .design-editor .tiles{display:grid;gap:10px}
 .design-editor .paper-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 .design-editor .font-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-.design-editor .tiles .tile{position:relative;display:grid;gap:7px;justify-items:center;padding:8px 6px 10px;border:2px solid #1d2340;border-radius:16px;background:#fffaf0;cursor:pointer;box-shadow:0 4px 0 #1d2340;font:600 13px/1.2 Inter,sans-serif;color:#1d2340;text-align:center;transition:transform .09s ease,box-shadow .09s ease,background-color .15s}
-.design-editor .tiles .tile:hover{background:#fff0c2}
-.design-editor .tiles .tile:active{transform:translateY(4px);box-shadow:0 0 0 #1d2340}
-.design-editor .tiles .tile.on{background:#ffcc33;transform:translateY(3px);box-shadow:0 1px 0 #1d2340}
-.design-editor .tiles .tile.on::after{content:"";position:absolute;top:-9px;right:-9px;width:24px;height:24px;border:2px solid #1d2340;border-radius:999px;background:#1f5f57 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fffaf0' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
-.design-editor .tiles .tile:has(.tile-input:focus-visible){outline:3px solid #2f6fe0;outline-offset:4px}
+.design-editor .tiles .tile{position:relative;display:grid;gap:7px;justify-items:center;padding:6px 6px 9px;border:1px solid #d9c9a6;border-radius:12px;background:#fbf6ea;cursor:pointer;font:500 13px/1.2 Inter,sans-serif;color:#4a3b2c;text-align:center;transition:border-color .18s,box-shadow .18s,background-color .18s}
+.design-editor .tiles .tile:hover{border-color:#9c8656;background:#fffaf0}
+.design-editor .tiles .tile.on{border-color:#1f2a44;background:#fffcf5;color:#1f2a44;font-weight:600;box-shadow:inset 0 0 0 1px #1f2a44}
+.design-editor .tiles .tile.on::after{content:"";position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:999px;background:#1f2a44 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7efdc' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;box-shadow:0 0 0 2px #f7f0e1}
+.design-editor .tiles .tile:has(.tile-input:focus-visible){outline:2px solid #1f2a44;outline-offset:3px}
 .design-editor .tile-input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.design-editor .tile-art{display:grid;place-items:center;width:100%;aspect-ratio:4/3;border-radius:10px;border:1.5px solid #1d234033}
-.design-editor .art-grid{background-image:linear-gradient(#7f8fa066 1px,transparent 1px),linear-gradient(90deg,#7f8fa066 1px,transparent 1px);background-size:9px 9px}
-.design-editor .art-dot{background-image:radial-gradient(#6b6f5a 1.2px,transparent 1.6px);background-size:9px 9px}
-.design-editor .art-lined{background-image:linear-gradient(transparent 8px,#7f8fa077 8px 9px,transparent 9px);background-size:100% 10px}
-.design-editor .font-tiles .tile-art{background:#fffef8;font-size:30px;line-height:1}
-.design-editor .type-hand{font-family:Caveat,cursive;font-size:36px!important}
+.design-editor .tile-art{display:grid;place-items:center;width:100%;aspect-ratio:4/3;border-radius:7px;border:1px solid #1f2a441f}
+.design-editor .art-grid{background-image:linear-gradient(#7f8fa055 1px,transparent 1px),linear-gradient(90deg,#7f8fa055 1px,transparent 1px);background-size:9px 9px}
+.design-editor .art-dot{background-image:radial-gradient(#6b6f5a 1px,transparent 1.5px);background-size:9px 9px}
+.design-editor .art-lined{background-image:linear-gradient(transparent 8px,#7f8fa066 8px 9px,transparent 9px);background-size:100% 10px}
+.design-editor .font-tiles .tile-art{background:#fffef8;font-size:28px;line-height:1}
+.design-editor .type-hand{font-family:Caveat,cursive;font-size:34px!important}
 .design-editor .type-serif{font-family:'Playfair Display',Georgia,serif}
 .design-editor .type-sans{font-family:Inter,sans-serif;font-weight:600}
 .design-editor .tile-name{overflow-wrap:anywhere}
 
-/* Color chips */
+/* Colour chips */
 .design-editor .chips{display:flex;flex-wrap:wrap;gap:8px}
-.design-editor .chips .chip{position:relative;flex-shrink:0;width:40px;height:40px;padding:0;border:2px solid #1d2340;border-radius:999px;cursor:pointer;box-shadow:0 3px 0 #1d2340;transition:transform .09s ease,box-shadow .09s ease}
-.design-editor .chips .chip:hover{transform:translateY(-2px);box-shadow:0 5px 0 #1d2340}
-.design-editor .chips .chip[aria-pressed=true],.design-editor .chips .chip-custom.on{box-shadow:0 0 0 3px #fffaf0,0 0 0 6px #1d2340;transform:none}
-.design-editor .chips .chip[aria-pressed=true]::after{content:"";position:absolute;inset:0;border-radius:999px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2340' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/20px no-repeat;filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(0 0 1px #fffaf0)}
-.design-editor .chips .chip:focus-visible,.design-editor .chips .chip-custom:focus-within{outline:3px solid #2f6fe0;outline-offset:5px}
-.design-editor .chips .chip-custom{display:block;background:conic-gradient(#e4572e,#ffcc33,#7fc8a9,#4f7cac,#9b3f6b,#e4572e)}
-.design-editor .chips .chip-custom::before{content:"";position:absolute;inset:8px;border-radius:999px;background:var(--current);border:2px solid #fffaf0}
+.design-editor .chips .chip{position:relative;flex-shrink:0;width:38px;height:38px;padding:0;border:1px solid #1f2a4440;border-radius:999px;cursor:pointer;box-shadow:inset 0 1px 2px #0000001a;transition:box-shadow .18s ease}
+.design-editor .chips .chip:hover{box-shadow:0 0 0 3px #f7f0e1,0 0 0 4px #9c8656}
+.design-editor .chips .chip[aria-pressed=true],.design-editor .chips .chip-custom.on{box-shadow:0 0 0 3px #f7f0e1,0 0 0 5px #1f2a44}
+.design-editor .chips .chip:focus-visible,.design-editor .chips .chip-custom:focus-within{outline:2px solid #1f2a44;outline-offset:6px}
+.design-editor .chips .chip-custom{display:block;background:#fbf6ea;border:1px dashed #9c8656}
+.design-editor .chips .chip-custom::before{content:"";position:absolute;inset:7px;border-radius:999px;background:var(--current);box-shadow:0 0 0 1px #1f2a4433}
+.design-editor .chips .chip-custom::after{content:"";position:absolute;right:-4px;bottom:-4px;width:17px;height:17px;border-radius:999px;background:#1f2a44 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f7efdc' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M12 6v12M6 12h12'/%3E%3C/svg%3E") center/11px no-repeat;box-shadow:0 0 0 2px #f7f0e1}
 .design-editor .chips .chip-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
 .design-editor .chip-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Heading and uploads */
-.design-editor .studio-controls label.heading-field{display:grid;gap:10px;font:800 19px/1.1 'Big Shoulders Display',Inter,sans-serif;letter-spacing:.02em;color:#1d2340}
-.design-editor .heading-field input{width:100%;min-height:50px;padding:11px 14px;border:2px solid #1d2340;border-radius:14px;background:#fffaf0;color:#1d2340;font:500 16px Inter,sans-serif;box-shadow:inset 0 3px 0 #1d23400f}
-.design-editor .heading-field input:focus-visible{outline:3px solid #2f6fe0;outline-offset:3px}
-.design-editor .design-uploads{display:flex;flex-wrap:wrap;gap:10px}
+.design-editor .studio-controls label.heading-field{display:grid;gap:10px}
+.design-editor .heading-field input{width:100%;min-height:48px;padding:11px 14px;border:1px solid #9c8656;border-radius:10px;background:#fffcf5;color:#1f2a44;font:400 16px Inter,sans-serif;box-shadow:inset 0 1px 2px #6b532a1f}
+.design-editor .heading-field input:focus-visible{outline:none;border-color:#1f2a44;box-shadow:0 0 0 3px #1f2a4426}
+.design-editor .design-uploads{display:flex;flex-wrap:wrap;gap:8px}
 .design-editor .file-button{position:relative;overflow:hidden}
 .design-editor .file-button input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.design-editor .file-button:focus-within{outline:3px solid #2f6fe0;outline-offset:3px}
-.design-editor .file-icon{width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5'/%3E%3Cpath d='M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5'/%3E%3Cpath d='M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3'/%3E%3C/svg%3E") center/contain no-repeat}
-.design-editor .studio-status{margin:0;font:600 14px Inter,sans-serif;color:#1f5f57}
-.design-editor .studio-error{margin:0;padding:12px 14px;border:2px solid #c2412d;border-radius:14px;background:#fbe4dc;color:#8a2a1a;font-size:14px}
+.design-editor .file-button:focus-within{outline:2px solid #1f2a44;outline-offset:3px}
+.design-editor .file-icon{width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5'/%3E%3Cpath d='M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5'/%3E%3Cpath d='M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3'/%3E%3C/svg%3E") center/contain no-repeat}
+.design-editor .studio-status{margin:0;font:500 14px Inter,sans-serif;color:#2f6b4c}
+.design-editor .studio-error{margin:0;padding:12px 14px;border:1px solid #c26a5a;border-radius:10px;background:#f8e5df;color:#8a2a1a;font-size:14px}
 
 /* Selected sticker */
-.design-editor .decoration-controls{display:grid;gap:10px;margin:0;padding:14px;border:2px dashed #1d234066;border-radius:16px;background:#fbf3df}
-.design-editor .decoration-controls legend{padding:0 6px;font:800 18px 'Big Shoulders Display',Inter,sans-serif;color:#1d2340}
+.design-editor .decoration-controls{display:grid;gap:10px;margin:0;padding:14px;border:1px solid #d9c9a6;border-radius:12px;background:#fbf6ea}
+.design-editor .decoration-controls legend{padding:0 6px;font:400 18px 'IM Fell English',Georgia,serif;color:#1f2a44}
 .design-editor .decoration-controls>div{display:flex;flex-wrap:wrap;gap:8px}
-.design-editor .lock-toggle{display:flex;align-items:center;gap:10px;font:600 15px Inter,sans-serif;color:#1d2340}
-.design-editor .lock-toggle input{width:22px;height:22px;accent-color:#1f5f57}
+.design-editor .lock-toggle{display:flex;align-items:center;gap:10px;font:500 15px Inter,sans-serif;color:#1f2a44}
+.design-editor .lock-toggle input{width:20px;height:20px;accent-color:#1f2a44}
 
 @media(max-width:959px){
  /* Small screens: page preview, then the pickers, then the sticker drawer */
@@ -162,8 +160,8 @@ async function upload(kind:'background'|'sticker',event?:Event){
 }
 @media(max-width:480px){
  .design-editor .paper-tiles{gap:8px}
- .design-editor .tiles .tile{padding:6px 4px 8px;font-size:12px;border-radius:14px}
- .design-editor .font-tiles .tile-art{font-size:26px}
+ .design-editor .tiles .tile{padding:5px 4px 8px;font-size:12px}
+ .design-editor .font-tiles .tile-art{font-size:24px}
 }
 @media(prefers-reduced-motion:reduce){.design-editor *{transition:none!important}}
 </style>
