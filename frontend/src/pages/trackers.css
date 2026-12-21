@@ -214,3 +214,77 @@
 @media(max-width:420px){.tracker-detail-page .tracker-detail-toolbar>div:last-child{flex:1 1 100%;justify-content:flex-start}}
 /* Cards, the month switcher and other paper objects stay manila in every theme */
 .hero-card-face,.open-notebook,.today-grid article,.starter-grid button,.month-switcher{color-scheme:light;--theme-light-surface:initial}
+
+/* ───────────── Keycap controls ─────────────
+   Every control is a chunky key with an ink outline that sinks when
+   pressed. One yellow key per screen marks the main action. Keys are
+   physical objects, so they keep their colors in every theme. */
+.trackers-page{--key-ink:#1d2340;--key-face:#fffaf0;--key-hi:#ffcc33;--key-teal:#1f5f57;--key-red:#d94a2b}
+.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary,.back-to-trackers,.today-grid button,.tracker-navigation>div,.month-switcher,.tracker-load-error button){color-scheme:light;--theme-light-surface:initial}
+.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary){
+ position:relative;min-height:50px;padding:10px 20px;border:2px solid #1d2340;border-radius:14px;
+ font:700 16px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.005em;
+ box-shadow:0 4px 0 #1d2340;transition:transform .09s ease,box-shadow .09s ease,background-color .15s ease;
+}
+.trackers-page .tracker-primary{background:#ffcc33;color:#1d2340}
+.trackers-page :is(.tracker-secondary,.tracker-tools>summary){background:#fffaf0;color:#1d2340}
+.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary):hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 0 #1d2340}
+.trackers-page .tracker-primary:hover:not(:disabled){background:#ffd75a}
+.trackers-page :is(.tracker-secondary,.tracker-tools>summary):hover:not(:disabled){background:#fff3d1}
+.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary):active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #1d2340}
+.trackers-page :is(.tracker-primary,.tracker-secondary):disabled{opacity:.5;cursor:not-allowed}
+.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary,.back-to-trackers,.today-grid button,.tracker-navigation button,.month-switcher button,.text-action):focus-visible{outline:3px solid #2f6fe0;outline-offset:4px}
+.trackers-page .tracker-tools[open]>summary{background:#1d2340;color:#fffaf0;transform:translateY(4px);box-shadow:0 0 0 #1d2340}
+.trackers-page .tracker-tools>summary span{font-size:22px;letter-spacing:-.1em}
+
+/* Icons drawn with masks so they never change a button's name */
+.trackers-page .tracker-detail-toolbar .tracker-secondary::before{content:"";width:18px;height:18px;flex-shrink:0;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+.trackers-page .tracker-detail-toolbar .tracker-secondary{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E")}
+
+/* Back: a round-ended key with an arrow */
+.trackers-page .back-to-trackers{gap:8px;min-height:46px;padding:8px 18px 8px 14px;border:2px solid #1d2340;border-radius:999px;background:#fffaf0;color:#1d2340;font:700 15px Inter,sans-serif;text-decoration:none;box-shadow:0 3px 0 #1d2340}
+.trackers-page .back-to-trackers:active{transform:translateY(3px);box-shadow:0 0 0 #1d2340}
+
+/* Tabs: a chunky three-way switch */
+.trackers-page .tracker-navigation>div{gap:0;padding:4px;border:2px solid #1d2340;border-radius:18px;background:#fffaf0;box-shadow:0 4px 0 #1d2340}
+.trackers-page .tracker-navigation>div>button{min-height:46px;padding:8px 20px;border-radius:12px;font:700 16px Inter,sans-serif;color:#1d2340;transition:background-color .2s ease,color .2s ease}
+.trackers-page .tracker-navigation>div>button:hover{background:#fff0c2}
+.trackers-page .tracker-navigation>div>button[aria-pressed=true]{background:#1f5f57;color:#fffaf0;box-shadow:inset 0 -3px 0 #123b36}
+
+/* Month switcher: two arrow keys around a dial readout */
+.trackers-page .month-switcher{gap:0;padding:0;overflow:hidden;border:2px solid #1d2340;border-radius:16px;background:#fffaf0;box-shadow:0 4px 0 #1d2340}
+.trackers-page .month-switcher>button{min-width:50px;min-height:50px;border-radius:0;font:700 26px/1 Inter,sans-serif;color:#1d2340;background:#ffcc33}
+.trackers-page .month-switcher>button:first-child{border-right:2px solid #1d2340}
+.trackers-page .month-switcher>button:last-child{border-left:2px solid #1d2340}
+.trackers-page .month-switcher>button:hover{background:#ffd75a}
+.trackers-page .month-switcher>button:active{background:#f0b81c;box-shadow:inset 0 3px 0 #0000002e}
+.trackers-page .month-switcher input{font:800 19px 'Big Shoulders Display',Inter,sans-serif;letter-spacing:.02em;color:#1d2340;padding-inline:12px}
+
+/* More menu: a printed slip that drops out of its key */
+.trackers-page .tracker-tools-menu{padding:8px;border:2px solid #1d2340;border-radius:16px;background:#fffaf0;box-shadow:0 6px 0 #1d2340,0 22px 40px -18px #1d234099;color-scheme:light;--theme-light-surface:initial}
+.trackers-page .tracker-tools-menu>button,.trackers-page .tracker-tools-menu>a{min-height:48px;padding:10px 14px;border-radius:10px;font:600 15px/1.35 Inter,sans-serif;color:#1d2340}
+.trackers-page .tracker-tools-menu>button:hover,.trackers-page .tracker-tools-menu>a:hover{background:#fff0c2}
+.trackers-page .tracker-tools-menu .danger{margin-top:6px;border-top:2px dashed #1d234040;border-radius:0 0 10px 10px;color:#b0361d!important}
+
+/* Today: each card gets a round punch key */
+.trackers-page .today-grid article{border-left:0;border-radius:14px;box-shadow:0 0 0 2px #1d2340,0 5px 0 2px #1d2340;padding:18px 16px 18px 18px;background:linear-gradient(90deg,var(--ink-accent) 0 8px,#f3e4bb 8px)}
+.trackers-page .today-grid button{min-height:52px;padding:10px 18px;border:2px solid #1d2340;border-radius:999px;background:#ffcc33;color:#1d2340;font:700 15px Inter,sans-serif;box-shadow:0 4px 0 #1d2340}
+.trackers-page .today-grid button:hover{background:#ffd75a}
+.trackers-page .today-grid button:active{transform:translateY(4px);box-shadow:0 0 0 #1d2340}
+.trackers-page .today-heading input{min-height:50px;border:2px solid #1d2340;border-radius:14px;box-shadow:0 4px 0 #1d2340;font:700 17px Inter,sans-serif;color:#1d2340}
+
+/* Rack strip and small actions */
+.trackers-page .notebook-actions>button{border-radius:10px;font-weight:700}
+.trackers-page .notebook-actions>button:hover{background:#ffcc33;color:#1d2340}
+.trackers-page .text-action{color:#1d2340;text-decoration-thickness:2px;text-decoration-color:#ffcc33;text-underline-offset:5px}
+.trackers-page .starter-add{color:#1d2340;font-weight:700}
+.trackers-page .starter-add b{width:30px;height:30px;border:2px solid #1d2340;background:#ffcc33;color:#1d2340;font-size:15px;box-shadow:0 2px 0 #1d2340}
+.trackers-page .tracker-notice{border:2px solid #1d2340;border-radius:14px;box-shadow:0 4px 0 #1d2340;color-scheme:light}
+@media(max-width:650px){
+ .trackers-page .tracker-navigation>div>button{padding:8px 6px;font-size:15px}
+ .tracker-detail-page .tracker-period{flex-wrap:wrap}
+ .tracker-detail-page .tracker-period>.month-switcher{flex:1 1 100%;width:100%}
+ .tracker-detail-page .month-switcher input{flex:1;max-width:none;text-align:center;font-size:19px}
+ .trackers-page .tracker-detail-toolbar :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary){padding:9px 14px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.trackers-page :is(.tracker-primary,.tracker-secondary,.tracker-tools>summary,.today-grid button){transition:none}}
