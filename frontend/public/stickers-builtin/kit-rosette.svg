@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 112 134">
+<defs>
+<filter id="cut" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+<feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="edge"/>
+<feFlood flood-color="#fffdf7"/><feComposite in2="edge" operator="in" result="white"/>
+<feGaussianBlur in="edge" stdDeviation="1.6" result="blur"/><feOffset in="blur" dy="1.6" result="drop"/>
+<feFlood flood-color="#3b291b" flood-opacity=".3"/><feComposite in2="drop" operator="in" result="shadow"/>
+<feMerge><feMergeNode in="shadow"/><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="#2e2a36" opacity=".13"/></pattern>
+
+</defs>
+<g filter="url(#cut)">
+<path d="M40 60L26 114L36 106L44 116L54 64Z" fill="#8e2f2c" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M60 60L74 114L64 106L56 116L46 64Z" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M33 86L39 64M67 86L61 64" stroke="#fff3dc" stroke-width="1.4" opacity=".7"/>
+<circle cx="80.0" cy="44.0" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="77.4" cy="56.2" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="70.1" cy="66.3" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="59.3" cy="72.5" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="46.9" cy="73.8" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="35.0" cy="70.0" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="25.7" cy="61.6" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="20.7" cy="50.2" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="20.7" cy="37.8" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="25.7" cy="26.4" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="35.0" cy="18.0" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="46.9" cy="14.2" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="59.3" cy="15.5" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="70.1" cy="21.7" r="10.5" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="77.4" cy="31.8" r="10.5" fill="#f6d37a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="50" cy="44" r="30" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 44a30 30 0 1 1 60 0a30 30 0 1 1-60 0" fill="url(#grain)"/>
+<circle cx="50" cy="44" r="21" fill="#fff3dc" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="50" cy="44" r="17" fill="none" stroke="#e5a93b" stroke-width="1.2" stroke-dasharray="2 2.2"/>
+<path d="M50.0 33.0 L53.1 40.8 L61.4 41.3 L54.9 46.6 L57.1 54.7 L50.0 50.2 L42.9 54.7 L45.1 46.6 L38.6 41.3 L46.9 40.8Z" fill="#8e2f2c" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

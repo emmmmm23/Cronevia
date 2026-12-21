@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 112 86">
+<defs>
+<filter id="cut" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+<feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="edge"/>
+<feFlood flood-color="#fffdf7"/><feComposite in2="edge" operator="in" result="white"/>
+<feGaussianBlur in="edge" stdDeviation="1.6" result="blur"/><feOffset in="blur" dy="1.6" result="drop"/>
+<feFlood flood-color="#3b291b" flood-opacity=".3"/><feComposite in2="drop" operator="in" result="shadow"/>
+<feMerge><feMergeNode in="shadow"/><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="#2e2a36" opacity=".13"/></pattern>
+
+</defs>
+<g filter="url(#cut)">
+<g transform="rotate(-8 50 26)"><rect x="16" y="23" width="68" height="6" rx="3" fill="#c99660" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="12" y="12" width="10" height="28" rx="3" fill="#2f4a7a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="4" y="16" width="9" height="20" rx="3" fill="#2f4a7a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="78" y="12" width="10" height="28" rx="3" fill="#2f4a7a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="87" y="16" width="9" height="20" rx="3" fill="#2f4a7a" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M15 16v6M81 16v6" stroke="#fff3dc" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></g><g transform="rotate(5 50 54)"><rect x="16" y="51" width="68" height="6" rx="3" fill="#c99660" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="12" y="40" width="10" height="28" rx="3" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="4" y="44" width="9" height="20" rx="3" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="78" y="40" width="10" height="28" rx="3" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><rect x="87" y="44" width="9" height="20" rx="3" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M15 44v6M81 44v6" stroke="#fff3dc" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></g>
+
+</g>
+</svg>

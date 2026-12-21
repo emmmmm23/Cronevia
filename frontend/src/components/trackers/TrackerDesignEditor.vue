@@ -4,6 +4,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { fetchBuiltinAssets } from '@/services/sticker.service'
 import { trackerAssetUrl, trackerError, uploadTrackerImage } from '@/services/trackers.service'
 import TrackerPaper from './TrackerPaper.vue'
+import { trackerStickerSets } from './tracker-stickers'
 import { defaultDesign, type TrackerDesign, type TrackerDecoration } from '@/types/trackers'
 const props=defineProps<{modelValue:TrackerDesign}>()
 const emit=defineEmits<{'update:modelValue':[TrackerDesign];busy:[boolean]}>()
@@ -20,7 +21,12 @@ const library=ref<Awaited<ReturnType<typeof fetchBuiltinAssets>>>([])
 const history=ref<TrackerDesign[]>([cloneTracker(draft.value)]),cursor=ref(0)
 const selected=computed(()=>draft.value.decorations.find(d=>d.id===selectedId.value))
 const pendingFile=ref<File|null>(null),pendingKind=ref<'background'|'sticker'>('sticker')
-fetchBuiltinAssets().then(items=>library.value=items).catch(()=>{})
+// Illustrated keepsakes first; the plain shapes and tape follow.
+Promise.all([fetchBuiltinAssets(true),fetchBuiltinAssets()]).then(([all,plain])=>{const basic=new Set(plain.map(a=>a.id));library.value=[...all.filter(a=>!basic.has(a.id)),...plain]}).catch(()=>{})
+const stickerSet=ref('rituals')
+const stickerSets=computed(()=>[...trackerStickerSets,{id:'keepsakes',label:'Keepsakes',items:library.value.map(a=>({id:a.id,name:a.name,url:a.url}))}].filter(set=>set.items.length))
+const shownStickers=computed(()=>stickerSets.value.find(set=>set.id===stickerSet.value)?.items||[])
+const marks=['✦','☾','♡','☘','✿']
 watch(()=>props.modelValue,value=>{if(JSON.stringify(value)!==JSON.stringify(draft.value)){draft.value=cloneTracker(value);history.value=[cloneTracker(value)];cursor.value=0}},{deep:true})
 function publish(){emit('update:modelValue',cloneTracker(draft.value))}
 function commit(){
@@ -48,7 +54,7 @@ async function upload(kind:'background'|'sticker',event?:Event){
  <div class="studio-preview">
   <div class="studio-bar"><p class="form-help">Drag a sticker to move it. Use its round handles to resize or rotate. Arrow keys work too; hold Shift for larger moves.</p><div class="design-history"><button type="button" :disabled="!cursor" @click="undo(-1)">↶ Undo</button><button type="button" :disabled="cursor===history.length-1" @click="undo(1)">↷ Redo</button></div></div>
   <TrackerPaper class="design-canvas" :design="draft" title="YOUR LITTLE RHYTHMS" editable v-model:selected-id="selectedId" @update:decorations="draft.decorations=$event" @commit="commit"><div class="design-page-placeholder" aria-hidden="true"><p>Your whole page, ready for little details.</p><div v-for="row in 8" :key="row"></div></div></TrackerPaper>
-  <div class="sticker-tray"><p class="studio-title" aria-hidden="true">Stickers</p><div class="design-stickers"><button v-for="item in library" :key="item.id" type="button" :aria-label="'Add '+item.category+' sticker'" @click="add(item.url)"><img :src="item.url" alt="" /></button><button v-for="glyph in ['✦','☾','♡','☘','✿']" :key="glyph" type="button" :aria-label="'Add '+glyph" @click="add('',glyph)">{{glyph}}</button></div></div>
+  <div class="sticker-tray"><div class="tray-head"><p class="studio-title" aria-hidden="true">Stickers</p><div class="tray-sets" role="group" aria-label="Sticker sets"><button v-for="set in stickerSets" :key="set.id" type="button" :aria-pressed="stickerSet===set.id" @click="stickerSet=set.id">{{set.label}}</button></div></div><div class="sticker-sheet"><button v-for="item in shownStickers" :key="item.id" type="button" class="sheet-sticker" :aria-label="'Add '+item.name+' sticker'" :title="item.name" @click="add(item.url)"><img :src="item.url" alt="" loading="lazy" /></button></div><div class="little-marks"><span aria-hidden="true">Little marks</span><button v-for="glyph in marks" :key="glyph" type="button" :aria-label="'Add '+glyph" @click="add('',glyph)">{{glyph}}</button></div></div>
   <fieldset v-if="selected" class="decoration-controls"><legend>Selected decoration</legend><p class="form-help">{{selected.locked?'Unlock this sticker to arrange it.':'Drag the sticker or its handles on the paper above.'}}</p><label class="lock-toggle"><input v-model="selected.locked" type="checkbox" @change="change" /> Lock position</label><div><button type="button" @click="layer(-1)">Send back</button><button type="button" @click="layer(1)">Bring forward</button><button type="button" class="remove-key" @click="remove">Remove sticker</button></div></fieldset>
  </div>
  <div class="studio-controls">
@@ -93,13 +99,32 @@ async function upload(kind:'background'|'sticker',event?:Event){
 .design-page-placeholder p{font:18px Caveat,cursive;color:#8a7a5e;text-align:center}
 .design-page-placeholder>div{border-bottom:1px solid #c8c7ac66}
 
-/* Sticker drawer */
-.design-editor .sticker-tray{padding:14px 14px 16px;border:1px solid #d9c9a6;border-radius:12px;background:#f1e6cf;box-shadow:inset 0 1px 3px #6b532a26}
-.design-editor .design-stickers{display:flex;gap:8px;flex-wrap:wrap}
-.design-editor .design-stickers button{display:grid;place-items:center;width:50px;height:50px;padding:6px;border:1px solid #d9c9a6;border-radius:10px;background:#fffcf5;color:#1f2a44;font-size:24px;cursor:pointer;box-shadow:0 1px 0 #d9c9a6;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
-.design-editor .design-stickers button:hover{transform:translateY(-2px);border-color:#9c8656;box-shadow:0 6px 12px -8px #3b291b88}
-.design-editor .design-stickers button:focus-visible{outline:2px solid #1f2a44;outline-offset:2px}
-.design-editor .design-stickers img{width:34px;height:34px;object-fit:contain}
+/* Sticker drawer: a kiss-cut sticker sheet with a few sets to flip between */
+.design-editor .sticker-tray{display:grid;gap:12px;padding:14px;border:1px solid #d9c9a6;border-radius:14px;background:#f1e6cf;box-shadow:inset 0 1px 3px #6b532a26}
+.design-editor .tray-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.design-editor .tray-head .studio-title{margin:0}
+.design-editor .tray-sets{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid #d9c9a6;border-radius:999px;background:#fbf6ea}
+.design-editor .tray-sets button{min-height:36px;padding:6px 12px;border-radius:999px;font:600 13px Inter,sans-serif;color:#5b4834;cursor:pointer;transition:background-color .18s,color .18s}
+.design-editor .tray-sets button:hover{color:#1f2a44}
+.design-editor .tray-sets button[aria-pressed=true]{background:#1f2a44;color:#f7efdc}
+.design-editor .tray-sets button:focus-visible{outline:2px solid #1f2a44;outline-offset:2px}
+.design-editor .sticker-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;padding:12px;border-radius:10px;background:#fffcf5;background-image:radial-gradient(#c9b48a40 1px,transparent 1px);background-size:14px 14px;box-shadow:0 1px 0 #d9c9a6,0 10px 18px -14px #3b291b88}
+.design-editor .sheet-sticker{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:6px;border:1px dashed transparent;border-radius:16px;background:none;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.4,.5,1),border-color .2s}
+.design-editor .sheet-sticker:nth-child(3n+1){rotate:-3deg}
+.design-editor .sheet-sticker:nth-child(3n+2){rotate:2deg}
+.design-editor .sheet-sticker:nth-child(4n){rotate:-1deg}
+.design-editor .sheet-sticker img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 0 #3b291b14);transition:filter .2s}
+.design-editor .sheet-sticker:hover{transform:translateY(-4px) scale(1.08);border-color:#c9b48a}
+.design-editor .sheet-sticker:hover img{filter:drop-shadow(0 8px 8px #3b291b40)}
+.design-editor .sheet-sticker:active{transform:scale(.96)}
+.design-editor .sheet-sticker:focus-visible{outline:2px solid #1f2a44;outline-offset:2px}
+.design-editor .little-marks{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.design-editor .little-marks span{margin-right:4px;font:500 13px Inter,sans-serif;color:#5b4834}
+.design-editor .little-marks button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #d9c9a6;border-radius:999px;background:radial-gradient(circle at 35% 30%,#fffcf5,#f3e6c6);color:#8a6418;font-size:21px;cursor:pointer;box-shadow:0 1px 0 #d9c9a6;transition:transform .15s,border-color .15s}
+.design-editor .little-marks button:hover{transform:translateY(-2px);border-color:#a8802f}
+.design-editor .little-marks button:focus-visible{outline:2px solid #1f2a44;outline-offset:2px}
+
+@media(max-width:559px){.design-editor .tray-sets{display:grid;grid-template-columns:1fr 1fr;width:100%;border-radius:14px}.design-editor .tray-sets button{border-radius:10px}.design-editor .little-marks span{flex-basis:100%}}
 
 /* Picture tiles */
 .design-editor .tiles{display:grid;gap:10px}
@@ -163,5 +188,5 @@ async function upload(kind:'background'|'sticker',event?:Event){
  .design-editor .tiles .tile{padding:5px 4px 8px;font-size:12px}
  .design-editor .font-tiles .tile-art{font-size:24px}
 }
-@media(prefers-reduced-motion:reduce){.design-editor *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.design-editor *{transition:none!important}.design-editor .sheet-sticker:hover{transform:none}}
 </style>

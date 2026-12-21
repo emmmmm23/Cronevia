@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 112 78">
+<defs>
+<filter id="cut" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+<feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="edge"/>
+<feFlood flood-color="#fffdf7"/><feComposite in2="edge" operator="in" result="white"/>
+<feGaussianBlur in="edge" stdDeviation="1.6" result="blur"/><feOffset in="blur" dy="1.6" result="drop"/>
+<feFlood flood-color="#3b291b" flood-opacity=".3"/><feComposite in2="drop" operator="in" result="shadow"/>
+<feMerge><feMergeNode in="shadow"/><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="#2e2a36" opacity=".13"/></pattern>
+
+</defs>
+<g filter="url(#cut)">
+<path d="M4 28h10M2 36h12M6 44h8" stroke="#2e2a36" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>
+<path d="M14 46Q14 58 24 58H88Q97 58 96 49L95 45H16Z" fill="#fff3dc" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M17 52H95" stroke="#c99660" stroke-width="2"/>
+<path d="M16 46Q15 26 28 22L44 13Q51 10 55 17L60 26Q74 30 86 34Q97 38 95 46Z" fill="#d9583b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M16 46Q15 26 28 22L44 13Q51 10 55 17L60 26Q74 30 86 34Q97 38 95 46Z" fill="url(#grain)"/>
+<path d="M72 30Q90 34 95 46H74Q70 38 72 30Z" fill="#fff3dc" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M16 44Q15 28 27 23L30 46Z" fill="#e5a93b" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M46 18l10 4M44 23l11 4M42 28l11 4" stroke="#fff3dc" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M47 16l6 9M45 21l7 9" stroke="#2e2a36" stroke-width="1"/>
+<circle cx="38" cy="36" r="6" fill="#fff3dc" stroke="#2e2a36" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M35.6 35q1.2-1.8 2.4 0 1.2-1.8 2.4 0 .4 1.8-2.4 3.6-2.8-1.8-2.4-3.6Z" fill="#d9768a" stroke="none"/>
+</g>
+</svg>
