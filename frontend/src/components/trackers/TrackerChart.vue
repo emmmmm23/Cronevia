@@ -57,7 +57,7 @@ function yearCell(month:string,day:number){
   <TrackerValueGrid v-else-if="['sleep','steps','duration','quantity','count'].includes(tracker.kind)" :tracker="tracker" :logs="logs" :month="month" :today="today" :compact="compact" :timezone="timezone" :selected-date="selectedDate" @log="emit('notes',$event)" @saved="(date,rows)=>emit('saved',date,rows)" />
   <template v-else>
    <div class="calendar-weekdays" aria-hidden="true"><span v-for="(d,i) in ['S','M','T','W','T','F','S']" :key="i">{{d}}</span></div>
-   <div class="habit-calendar" :class="{'has-memories':!compact&&days.some(dayHasMemory)}"><span v-for="i in startOffset" :key="'blank'+i"></span><button v-for="day in days" :key="day" type="button" :class="[state(day),{'memory-day':!compact&&dayHasMemory(day)}]" :disabled="day>today||compact||tracker.archived" :aria-label="label(day)" :style="{'--cell-color':color(day)}" @click="emit('log',day)"><span>{{Number(day.slice(-2))}}</span><strong>{{dayLogs(day).length?(tracker.kind==='habit'?(value(day)?'✓':'No'):tracker.kind==='category'?'●':String(dayLogs(day).length)):state(day)==='unscheduled'?'∕':'·'}}</strong><TrackerCalendarMemory v-if="!compact&&dayHasMemory(day)" :date="day" :logs="dayLogs(day)" /><span v-if="dayHasMemory(day)" class="calendar-memory" aria-label="Note or photo saved">✧</span></button></div>
+   <div class="habit-calendar" :class="{'has-memories':!compact&&days.some(dayHasMemory)}"><span v-for="i in startOffset" :key="'blank'+i"></span><button v-for="day in days" :key="day" type="button" :class="[state(day),{'memory-day':!compact&&dayHasMemory(day),'is-today':day===today}]" :disabled="day>today||compact||tracker.archived" :aria-label="label(day)" :style="{'--cell-color':color(day)}" @click="emit('log',day)"><span>{{Number(day.slice(-2))}}</span><strong>{{dayLogs(day).length?(tracker.kind==='habit'?(value(day)?'✓':'No'):tracker.kind==='category'?'●':String(dayLogs(day).length)):state(day)==='unscheduled'?'∕':'·'}}</strong><TrackerCalendarMemory v-if="!compact&&dayHasMemory(day)" :date="day" :logs="dayLogs(day)" /><span v-if="dayHasMemory(day)" class="calendar-memory" aria-label="Note or photo saved">✧</span></button></div>
    <div v-if="tracker.kind==='category'" class="year-key"><span v-for="category in legend" :key="category.id"><i :style="{background:category.color}"></i>{{category.label}}</span></div>
    <figcaption>✓ / color = logged · No = recorded no · dot = not logged · slash = not scheduled.</figcaption>
   </template>
@@ -100,4 +100,22 @@ function yearCell(month:string,day:number){
 .habit-calendar.has-memories button>span:first-child{align-self:flex-start}.habit-calendar.has-memories button>strong{align-self:center;font-size:18px}
 .habit-calendar button>.calendar-cell-memory{width:100%;padding:0;justify-self:stretch;align-self:start}
 @media(max-width:650px){.tracker-chart:not(.compact) .habit-calendar.has-memories button{min-height:54px;padding:6px 3px 16px;gap:4px}.habit-calendar.has-memories button>span:first-child{padding-left:0;font-size:12px}.habit-calendar.has-memories button>strong{font-size:15px}}
+</style>
+
+<style scoped>
+/* Calendar dates read like a stamp card: a printed date in the corner, and a round ink stamp
+   in the tracker's own colour once the day is logged. */
+.tracker-chart figcaption{font:13px/1.6 Inter,sans-serif;color:#5f5444}
+.calendar-weekdays span{font:600 15px/1 'Big Shoulders Display','Arial Narrow',sans-serif;letter-spacing:.06em;color:#5f5444}
+.habit-calendar button{border:1.5px solid #b9b39c99;border-radius:6px;background:color-mix(in srgb,var(--paper-color,#fffdf3) 70%,#fff)}
+.habit-calendar button:not(:disabled):hover{border-color:var(--tracker-accent);background:color-mix(in srgb,var(--tracker-accent) 8%,var(--paper-color,#fffdf3))}
+.habit-calendar button>span:first-child{font:600 14px/1 'Big Shoulders Display','Arial Narrow',sans-serif;color:#4a4236}
+.habit-calendar button>strong{color:#a49c87}
+.habit-calendar .recorded{background:color-mix(in srgb,var(--cell-color) 14%,var(--paper-color,#fffdf3));border-color:color-mix(in srgb,var(--cell-color) 70%,#fff)}
+.habit-calendar .recorded>strong{display:grid;place-items:center;min-width:2em;height:2em;padding:0 .3em;border-radius:999px;background:var(--cell-color);color:#fffaf0;font:600 17px/1 Inter,sans-serif;transform:rotate(-8deg);box-shadow:inset 0 0 0 2px #ffffff55,0 1px 0 #0003}
+.habit-calendar .zero>strong{display:grid;place-items:center;min-width:2em;height:2em;padding:0 .35em;border-radius:999px;border:2px dashed #8b8270;color:#6b6252;font:600 14px/1 Inter,sans-serif;transform:rotate(6deg)}
+.compact .habit-calendar .recorded>strong,.compact .habit-calendar .zero>strong{min-width:1.6em;height:1.6em;font-size:13px}
+.habit-calendar button.is-today{border:2px solid #c2412d;box-shadow:0 0 0 3px #c2412d22}
+.habit-calendar button.is-today>span:first-child{color:#c2412d}
+@media(max-width:650px){.habit-calendar .recorded>strong,.habit-calendar .zero>strong{min-width:1.6em;height:1.6em;font-size:13px}.habit-calendar button>span:first-child{font-size:13px}}
 </style>

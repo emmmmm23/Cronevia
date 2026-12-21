@@ -1,0 +1,295 @@
+/* Tracker dialogs as manila form cards: a teal rack header, indigo printed
+   form, big stamp-like choices. Scoped by the .tracker-sheet class that each
+   tracker dialog passes to the shared AppSheet; other sheets are untouched. */
+.app-sheet.tracker-sheet{
+ --form-ink:#2f3a7a;--form-ink-soft:#4a5490;--form-text:#3e2d20;--form-hint:#5b4834;
+ --form-card:#f6ead0;--form-field:#fffaf0;--form-line:#2f3a7a40;
+ color-scheme:light;--theme-light-surface:initial;
+ color:var(--form-text);
+ background:#f6ead0;
+ border:0;
+ box-shadow:0 -14px 50px #10201e55,0 0 0 1px #c9b48a;
+ font-family:Inter,system-ui,sans-serif;
+}
+.app-sheet.tracker-sheet::backdrop{background:#13272499;backdrop-filter:blur(3px)}
+
+/* The header is the rack: a teal strip with the title printed on it */
+.app-sheet.tracker-sheet .sheet-header{
+ padding:14px 18px 14px 22px;
+ background:#1f433f;
+ background-image:linear-gradient(180deg,#2c5a55,#1f433f);
+ border-bottom:0;
+ color:#f6ead0;
+ box-shadow:inset 0 -3px 0 #16312e;
+}
+.app-sheet.tracker-sheet .sheet-header h2{
+ font:800 clamp(22px,4.6vw,28px)/1.1 'Big Shoulders Display','Inter',sans-serif;
+ letter-spacing:.01em;
+ color:#fff6df;
+ overflow-wrap:anywhere;
+}
+.app-sheet.tracker-sheet .sheet-header button{
+ flex-shrink:0;
+ background:#f2c94c;
+ color:#1f433f;
+ font-size:28px;
+ line-height:1;
+ box-shadow:0 3px 0 #b48f1e;
+ cursor:pointer;
+}
+.app-sheet.tracker-sheet .sheet-header button:active{transform:translateY(2px);box-shadow:0 1px 0 #b48f1e}
+.app-sheet.tracker-sheet .sheet-header button:focus-visible{outline:3px solid #fff6df;outline-offset:3px}
+
+/* A row of punched holes under the header, like the cards in the rack */
+.app-sheet.tracker-sheet .sheet-content{
+ position:relative;
+ padding-top:34px;
+ background:
+  radial-gradient(circle at 9px 9px,#1f433f 0 4.5px,transparent 5px) center 10px/26px 18px repeat-x,
+  #f6ead0;
+}
+.app-sheet.tracker-sheet .sheet-footer{
+ background:#f6ead0;
+ border-top:2px dashed #2f3a7a33;
+}
+
+/* Form print */
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.day-notes,.board-form) label{
+ font-size:15px;
+ font-weight:600;
+ color:var(--form-ink);
+ gap:8px;
+}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.day-notes,.board-form) :is(input:not([type=checkbox]):not([type=color]):not([type=range]):not([type=file]),select,textarea){
+ min-height:50px;
+ padding:11px 14px;
+ border:2px solid #7378a3;
+ border-radius:12px;
+ background:#fffaf0;
+ color:#3e2d20;
+ font:400 16px/1.4 Inter,system-ui,sans-serif;
+ box-shadow:inset 0 2px 0 #2f3a7a0d;
+}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.day-notes,.board-form) :is(input,select,textarea):hover:not(:disabled){border-color:#2f3a7a}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.day-notes,.board-form) :is(input,select,textarea):focus-visible{
+ outline:3px solid #2f3a7a;
+ outline-offset:2px;
+ border-color:#2f3a7a;
+}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.day-notes,.board-form) ::placeholder{color:#7a6a55}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.board-form) fieldset{
+ padding:16px;
+ border:2px dashed #2f3a7a4d;
+ border-radius:16px;
+ background:#fbf3df;
+}
+.app-sheet.tracker-sheet :is(.tracker-form,.log-form,.board-form) legend{
+ padding:0 8px;
+ font:800 21px/1.2 'Big Shoulders Display','Inter',sans-serif;
+ color:var(--form-ink);
+}
+.app-sheet.tracker-sheet :is(.form-help,.help,.note-help),
+.app-sheet.tracker-sheet .log-form small{
+ font-size:14px;
+ line-height:1.6;
+ color:var(--form-hint);
+ font-weight:400;
+}
+
+/* The day being logged reads like a date stamp */
+.app-sheet.tracker-sheet .selected-day{
+ grid-template-columns:auto 1fr;
+ align-items:center;
+ gap:4px 14px;
+ padding:0 0 18px;
+ border-bottom:2px dashed #2f3a7a33;
+}
+.app-sheet.tracker-sheet .selected-day span{
+ grid-row:span 2;
+ display:grid;
+ place-items:center;
+ width:64px;
+ height:64px;
+ padding:6px;
+ border:3px double #c2412d;
+ border-radius:999px;
+ color:#a8321f;
+ font:800 13px/1.05 'Big Shoulders Display','Inter',sans-serif;
+ text-align:center;
+ rotate:-8deg;
+}
+.app-sheet.tracker-sheet .selected-day time{
+ font:800 clamp(22px,5vw,27px)/1.15 'Big Shoulders Display','Inter',sans-serif;
+ color:var(--form-ink);
+}
+
+/* Buttons: one style for the main action, one for everything else */
+.app-sheet.tracker-sheet :is(.log-form,.day-notes,.notes-actions,.actions,.sheet-actions,.board-form) button,
+.app-sheet.tracker-sheet :is(.tracker-form,.sheet-actions) :is(.secondary,.primary){
+ min-height:48px;
+ padding:10px 18px;
+ border:2px solid #7378a3;
+ border-radius:12px;
+ background:#fffaf0;
+ color:#2f3a7a;
+ font:600 15px/1.2 Inter,system-ui,sans-serif;
+ cursor:pointer;
+ box-shadow:0 3px 0 #2f3a7a26;
+ transition:transform .12s ease,box-shadow .12s ease,background-color .12s ease;
+}
+.app-sheet.tracker-sheet :is(.log-form,.day-notes,.notes-actions,.actions,.sheet-actions,.board-form) button:hover:not(:disabled),
+.app-sheet.tracker-sheet .tracker-form .secondary:hover:not(:disabled){background:#fff3d6;border-color:#2f3a7a}
+.app-sheet.tracker-sheet :is(.log-form,.day-notes,.notes-actions,.actions,.sheet-actions,.board-form) button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #2f3a7a26}
+.app-sheet.tracker-sheet :is(.sheet-actions .primary,.actions .primary,.notes-actions button[type=submit],.sheet-actions .tracker-primary){
+ background:#79283e;
+ border-color:#5f1d30;
+ color:#fff6df;
+ box-shadow:0 3px 0 #4a1424;
+}
+.app-sheet.tracker-sheet :is(.sheet-actions .primary,.actions .primary,.notes-actions button[type=submit],.sheet-actions .tracker-primary):hover:not(:disabled){background:#8c3049;border-color:#5f1d30}
+.app-sheet.tracker-sheet button:focus-visible,
+.app-sheet.tracker-sheet :is(.photo-upload,.photo-button,.file-button):focus-within{outline:3px solid #2f3a7a;outline-offset:3px}
+.app-sheet.tracker-sheet button:disabled{opacity:.55;cursor:not-allowed}
+.app-sheet.tracker-sheet :is(.text-action,.clear-entry){
+ box-shadow:none!important;
+ color:#a8321f!important;
+ text-decoration:underline;
+ text-underline-offset:3px;
+}
+
+/* Did you do it? Two big stamps */
+.app-sheet.tracker-sheet .binary-options{gap:12px}
+.app-sheet.tracker-sheet .log-form .binary-options button{
+ min-height:84px;
+ border-width:3px;
+ border-style:dashed;
+ border-radius:18px;
+ font:800 26px/1 'Big Shoulders Display','Inter',sans-serif;
+ letter-spacing:.02em;
+}
+.app-sheet.tracker-sheet .log-form .binary-options button:first-child[aria-pressed=true]{
+ background:#2f7a4f;
+ border:3px solid #1f5a39;
+ color:#fff6df;
+ box-shadow:0 4px 0 #1a4a30;
+ rotate:-2deg;
+}
+.app-sheet.tracker-sheet .log-form .binary-options button:last-child[aria-pressed=true]{
+ background:#5b4834;
+ border:3px solid #3e2d20;
+ color:#fff6df;
+ box-shadow:0 4px 0 #2e2117;
+ rotate:2deg;
+}
+@media(prefers-reduced-motion:no-preference){
+ .app-sheet.tracker-sheet .log-form .binary-options button[aria-pressed=true]{animation:sheet-stamp .22s ease-out}
+}
+@keyframes sheet-stamp{from{transform:scale(1.12)}to{transform:scale(1)}}
+
+/* Colour keys and choices */
+.app-sheet.tracker-sheet .log-form .category-options{gap:10px}
+.app-sheet.tracker-sheet .log-form .category-options button{
+ min-height:54px;
+ justify-content:flex-start;
+ text-align:left;
+ font-size:16px;
+ color:#3e2d20;
+}
+.app-sheet.tracker-sheet .log-form .category-options i{width:30px;height:30px;border-radius:999px;border:2px solid #fffaf0;box-shadow:0 0 0 2px #2f3a7a40}
+.app-sheet.tracker-sheet .log-form button[aria-pressed=true],
+.app-sheet.tracker-sheet .day-notes button[aria-pressed=true]{
+ background:#e3ecf9;
+ border-color:#2f3a7a;
+ color:#2f3a7a;
+ box-shadow:inset 0 0 0 1px #2f3a7a;
+}
+.app-sheet.tracker-sheet .log-form .category-options button[aria-pressed=true]>span{
+ display:grid;place-items:center;width:28px;height:28px;border-radius:999px;background:#2f3a7a;color:#fff6df;font-weight:700;
+}
+.app-sheet.tracker-sheet :is(.multi-options,.check-label) input,
+.app-sheet.tracker-sheet .check-label input{width:22px;height:22px;accent-color:#2f3a7a}
+.app-sheet.tracker-sheet .multi-options label{font-weight:500;color:#3e2d20;min-height:44px}
+
+/* Earlier entries for the same day */
+.app-sheet.tracker-sheet .existing-sessions{
+ padding:14px;
+ border:2px dashed #2f3a7a4d;
+ border-radius:16px;
+ background:#fbf3df;
+}
+.app-sheet.tracker-sheet .existing-sessions p{font-size:14px;font-weight:600;color:#2f3a7a}
+.app-sheet.tracker-sheet .log-form .existing-sessions button{font-size:14px;justify-content:space-between}
+.app-sheet.tracker-sheet .existing-sessions button span{font-size:13px}
+
+/* Photo and file pickers look like a slot to drop something into */
+.app-sheet.tracker-sheet :is(.photo-upload,.photo-button){
+ min-height:56px;
+ border:2px dashed #7378a3!important;
+ border-radius:14px;
+ background:#fbf3df;
+ color:#2f3a7a!important;
+ font-weight:600;
+}
+.app-sheet.tracker-sheet :is(.photo-upload,.photo-button):hover{background:#fff3d6}
+.app-sheet.tracker-sheet :is(.photo-preview,.note-photo) img{border:8px solid #fffaf0;border-bottom-width:26px;box-shadow:0 8px 18px #3e2d2033;rotate:-1.5deg}
+
+/* Optional sections */
+.app-sheet.tracker-sheet .tracker-form :is(.optional-goal,.appearance-details){
+ padding:4px 16px;
+ border:2px solid #2f3a7a33;
+ border-radius:16px;
+ background:#fbf3df;
+}
+.app-sheet.tracker-sheet .tracker-form :is(.optional-goal,.appearance-details)[open]{padding-bottom:16px}
+.app-sheet.tracker-sheet .tracker-form :is(.optional-goal,.appearance-details) summary{
+ min-height:52px;
+ font:800 20px/1.2 'Big Shoulders Display','Inter',sans-serif;
+ color:var(--form-ink);
+}
+.app-sheet.tracker-sheet .tracker-form :is(.optional-goal,.appearance-details) summary:focus-visible{outline:3px solid #2f3a7a;outline-offset:3px;border-radius:8px}
+.app-sheet.tracker-sheet .tracker-form fieldset{border-style:dashed}
+.app-sheet.tracker-sheet .category-definition input[type=color]{width:48px;height:48px;border-radius:12px;border:2px solid #7378a3}
+.app-sheet.tracker-sheet .category-definition button{color:#a8321f;border-radius:12px}
+.app-sheet.tracker-sheet .field-definition{border-bottom:2px dashed #2f3a7a26}
+
+/* Design editor inside "Paper, lettering & stickers" */
+.app-sheet.tracker-sheet .design-editor label{font-size:14px;font-weight:600;color:#2f3a7a}
+.app-sheet.tracker-sheet .design-editor :is(button,.file-button){
+ min-height:46px;
+ border:2px solid #7378a3;
+ border-radius:12px;
+ background:#fffaf0;
+ color:#2f3a7a;
+ font-size:14px;
+ font-weight:600;
+}
+.app-sheet.tracker-sheet .design-editor :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select){border:2px solid #7378a3;border-radius:12px;background:#fffaf0}
+.app-sheet.tracker-sheet .decoration-controls{border:2px dashed #2f3a7a4d;border-radius:16px;background:#fbf3df}
+.app-sheet.tracker-sheet .decoration-controls input[type=range]{accent-color:#2f3a7a}
+.app-sheet.tracker-sheet .design-editor .form-help{font-size:14px;color:#5b4834}
+
+/* Messages */
+.app-sheet.tracker-sheet :is(.tracker-error,.log-error,.day-notes [role=alert]){
+ padding:12px 14px;
+ border:2px solid #c2412d;
+ border-radius:12px;
+ background:#fbe4dc;
+ color:#8a2a1a;
+ font-size:14px;
+ font-weight:500;
+}
+.app-sheet.tracker-sheet .sleep-preview{
+ padding:12px 14px;
+ border-radius:12px;
+ background:#e3ecf9;
+ color:#2f3a7a;
+ font:800 20px/1.3 'Big Shoulders Display','Inter',sans-serif;
+}
+@media(max-width:420px){
+ .app-sheet.tracker-sheet .sheet-content{padding-inline:16px}
+ .app-sheet.tracker-sheet .sheet-footer{padding-inline:16px}
+ .app-sheet.tracker-sheet .log-form .binary-options button{min-height:72px;font-size:23px}
+}
+@media(prefers-reduced-motion:reduce){
+ .app-sheet.tracker-sheet *{transition:none!important;animation:none!important}
+}

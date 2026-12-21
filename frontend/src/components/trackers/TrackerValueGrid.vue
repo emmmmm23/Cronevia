@@ -149,3 +149,25 @@ watch(()=>props.month,()=>{if(!dirty.value){if(props.selectedDate.startsWith(pro
 </style>
 
 <style scoped>.mobile-calendar button.has-memory{align-content:start;gap:5px;padding:7px 3px}.mobile-calendar .calendar-cell-memory{width:100%;justify-self:stretch}</style>
+
+<style scoped>
+/* The edit bar is the tool strip from the card rack: easy to spot while dragging across a row. */
+.grid-guide p{font:14px/1.6 Inter,sans-serif;color:#5f5444}
+.grid-guide label{font:600 14px Inter,sans-serif;color:#4a4236}
+.grid-edit-bar{gap:10px;padding:12px 14px;border:0;border-radius:10px;background:linear-gradient(#2f625b,#244c47);color:#f1f7f2;box-shadow:inset 0 2px 0 #9cd0c455,0 8px 16px -10px #000c;color-scheme:light}
+.grid-edit-bar strong{color:#fff;font:600 24px Caveat,cursive}
+.grid-edit-bar label,.grid-edit-bar>span{font:600 14px Inter,sans-serif;color:#e4f0ea}
+.grid-edit-bar input{border:0;border-radius:8px;background:#fffaf0;color:#2b2b2b;font:600 16px Inter,sans-serif}
+.grid-edit-bar>button,.grid-error button{min-height:44px;padding:8px 14px;border:1.5px solid #ffffff55;border-radius:8px;background:#ffffff14;color:#f1f7f2;font:600 14px Inter,sans-serif;cursor:pointer}
+.grid-edit-bar>button:hover{background:#ffffff26}
+.grid-edit-bar>button:disabled{opacity:.5}
+.grid-edit-bar .keep-selection{border:0;background:#f2c94c;color:#2b2210;box-shadow:0 3px 0 #b08a1d}
+.grid-edit-bar .keep-selection:hover{background:#f6d66a}
+.grid-edit-bar .grid-status{color:#fff}
+.grid-error button{border-color:#c7b99c;background:#f5eddd;color:#514b40}
+.plot-scale,.plot-axis{font:600 12px Inter,sans-serif;letter-spacing:.02em;color:#5f5444}
+.plot-axis-track>span{font:600 13px 'Big Shoulders Display','Arial Narrow',sans-serif;color:#4a4236}
+.row-day{font:600 15px 'Big Shoulders Display','Arial Narrow',sans-serif}
+.row-value{font:600 12px/1.3 Inter,sans-serif;color:#3e3428}
+.plot-caption{font:13px/1.6 Inter,sans-serif;color:#5f5444}
+</style>
