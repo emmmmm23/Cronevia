@@ -60,6 +60,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/TripsPage.vue'),
       },
       {
+        path: 'trips/explore',
+        name: 'trips.explore',
+        component: () => import('@/pages/MapPage.vue'),
+      },
+      {
         path: 'trips/new',
         name: 'trips.create',
         component: () => import('@/pages/TripCreatePage.vue'),

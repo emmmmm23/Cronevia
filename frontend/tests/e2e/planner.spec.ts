@@ -7,7 +7,7 @@ async function place(page:Page,name:string,date='',start='',end=''){await page.g
 
 test('name-only folder creation retries the same record after a lost response',async({page})=>{
  const f=await fixture(page);await page.goto('/trips');await page.getByRole('link',{name:'＋ New trip',exact:true}).click()
- const dialog=page.getByRole('dialog',{name:'Where are we going?',exact:true});await expect(dialog.locator('input')).toHaveCount(1);await shot(page,'folder-create-desktop')
+ const form=page.getByRole('form',{name:'Where are we going?',exact:true});await expect(form.locator('input[required]')).toHaveCount(1);await shot(page,'folder-create-desktop')
  await page.getByLabel('Trip name',{exact:true}).fill('Name only');f.loseCreate();await page.getByRole('button',{name:'Create trip',exact:true}).click()
  await expect(page.getByRole('alert')).toHaveText('We couldn’t save your trip. Your details are still here.');await expect(page.getByLabel('Trip name',{exact:true})).toHaveValue('Name only');await page.getByLabel('Trip name',{exact:true}).fill('Name only, refined')
  await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByRole('button',{name:'Add your first place',exact:true})).toBeVisible()
