@@ -98,9 +98,9 @@ async function upload(table: Table, parentId: string, body: FormData, userId: st
   if(table==='journal_entries'){
     const existing=check(await supabase.from('media').select('*').eq('id',uploadId).eq('journal_entry_id',parentId).maybeSingle())
     if(existing)return {data:existing}
-    const uploaded=await supabase.storage.from('cronevia-media').upload(path,file,{contentType:file.type,upsert:false})
+    const uploaded=await supabase.storage.from('cronevia-media').upload(path,file,{contentType:file.type,upsert:false,cacheControl:'0'})
     if(uploaded.error&&String((uploaded.error as {statusCode?:string}).statusCode)!=='409')check(uploaded)
-  }else check(await supabase.storage.from('cronevia-media').upload(path, file, { contentType: file.type, upsert: true }))
+  }else check(await supabase.storage.from('cronevia-media').upload(path, file, { contentType: file.type, upsert: true, cacheControl: '0' }))
   const foreignKey = table === 'trips' ? 'trip_id' : table === 'journal_entries' ? 'journal_entry_id' : 'memory_id'
   const metadata={id:uploadId,user_id:userId,[foreignKey]:parentId,storage_path:path,file_name:file.name,mime_type:file.type,size_bytes:file.size} as Database['public']['Tables']['media']['Insert']
   const result=table==='journal_entries'?await supabase.from('media').insert(metadata).select().single():await supabase.from('media').upsert(metadata).select().single()

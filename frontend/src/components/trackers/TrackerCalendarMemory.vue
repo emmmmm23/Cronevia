@@ -23,9 +23,40 @@ onBeforeUnmount(()=>generation++)
  </span>
 </template>
 <style scoped>
-.calendar-cell-memory{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;text-align:left;overflow:hidden;color:#514b40}
-.calendar-photo{display:block;width:100%;height:64px;object-fit:cover;border-radius:3px;background:#eee8d8}
-.calendar-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;white-space:normal;font:12px/1.4 Inter,sans-serif;color:#514b40}
-.calendar-photo-state{font:11px/1.4 Inter,sans-serif;color:#796548;overflow-wrap:anywhere}
-@media(max-width:650px){.calendar-cell-memory{gap:4px}.calendar-photo{height:36px}.calendar-note{font-size:11px;-webkit-line-clamp:3}.calendar-photo-state{font-size:10px}}
+.calendar-cell-memory {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  color: #393d35;
+}
+.calendar-photo {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 80px;
+  object-fit: cover;
+  border: 2px solid #fffdf7;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px #38270933;
+}
+.calendar-note, .calendar-photo-state {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font: 500 12px/1.4 Inter, sans-serif;
+}
+.calendar-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.calendar-photo-state { color: #615442; font-size: 11px }
+@media (max-width: 650px) {
+  .calendar-photo { aspect-ratio: 1; border-width: 1px }
+  .calendar-note, .calendar-photo-state { font-size: 11px }
+}
 </style>

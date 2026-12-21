@@ -35,7 +35,7 @@ export async function saveAvatar(profile:AvatarRecord,appearance:AvatarAppearanc
    if(!blob)continue
    if(blob.size>2097152)throw new Error('This optimized photo exceeds 2 MB. Choose a smaller photo.')
    const path=`${folder}/${name}.${extension(blob)}`
-   const {error}=await supabase.storage.from(avatarBucket).upload(path,blob,{contentType:blob.type,upsert:false,cacheControl:'3600'})
+   const {error}=await supabase.storage.from(avatarBucket).upload(path,blob,{contentType:blob.type,upsert:false,cacheControl:'0'})
    if(error)throw new Error('Your photo could not be uploaded. Your current photo is unchanged. Please retry.')
    uploaded.push(path);if(name==='source')source=path;else photo=path
   }

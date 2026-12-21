@@ -75,6 +75,10 @@ test('sleep, habit, yearly pixels and journal links keep their specific layouts'
  await page.locator('.tracker-tools>summary').click();await page.getByRole('button',{name:'A year in pixels',exact:true}).click()
  await expect(page.locator('.year-column')).toHaveCount(12)
  await shot(page,'year-in-pixels')
+ // The journal editor checks ownership before opening a linked draft.
+ await page.route('**/rest/v1/rpc/list_my_journals',route=>route.fulfill({json:[{
+  id:'33333333-3333-4333-8333-333333333333',owner_id:base.user_id,title:'My journal',role:'owner',shared:false,share_future:false
+ }]}))
  await page.locator('.tracker-tools>summary').click();await page.getByRole('link',{name:/Connect to a journal page/}).click()
  await expect(page.locator('.journal-tracker-links')).toContainText('Open linked tracker')
  await page.locator('.journal-tracker-links a').click()

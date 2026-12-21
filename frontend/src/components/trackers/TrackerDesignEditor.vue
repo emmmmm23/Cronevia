@@ -6,7 +6,7 @@ import { trackerAssetUrl, trackerError, uploadTrackerImage } from '@/services/tr
 import TrackerPaper from './TrackerPaper.vue'
 import { trackerStickerSets } from './tracker-stickers'
 import { defaultDesign, type TrackerDesign, type TrackerDecoration } from '@/types/trackers'
-const props=defineProps<{modelValue:TrackerDesign}>()
+const props=defineProps<{modelValue:TrackerDesign;title?:string}>()
 const emit=defineEmits<{'update:modelValue':[TrackerDesign];busy:[boolean]}>()
 const draft=ref<TrackerDesign>(cloneTracker(props.modelValue||defaultDesign()))
 const selectedId=ref(''),error=ref(''),busy=ref(false)
@@ -53,7 +53,7 @@ async function upload(kind:'background'|'sticker',event?:Event){
 <template><div class="design-editor">
  <div class="studio-preview">
   <div class="studio-bar"><p class="form-help">Drag a sticker to move it. Use its round handles to resize or rotate. Arrow keys work too; hold Shift for larger moves.</p><div class="design-history"><button type="button" :disabled="!cursor" @click="undo(-1)">↶ Undo</button><button type="button" :disabled="cursor===history.length-1" @click="undo(1)">↷ Redo</button></div></div>
-  <TrackerPaper class="design-canvas" :design="draft" title="YOUR LITTLE RHYTHMS" editable v-model:selected-id="selectedId" @update:decorations="draft.decorations=$event" @commit="commit"><div class="design-page-placeholder" aria-hidden="true"><p>Your whole page, ready for little details.</p><div v-for="row in 8" :key="row"></div></div></TrackerPaper>
+  <TrackerPaper class="design-canvas" :design="draft" :title="title || 'Preview'" editable v-model:selected-id="selectedId" @update:decorations="draft.decorations=$event" @commit="commit"><div class="design-page-placeholder" aria-hidden="true"><p>Your whole page, ready for little details.</p><div v-for="row in 8" :key="row"></div></div></TrackerPaper>
   <div class="sticker-tray"><div class="tray-head"><p class="studio-title" aria-hidden="true">Stickers</p><div class="tray-sets" role="group" aria-label="Sticker sets"><button v-for="set in stickerSets" :key="set.id" type="button" :aria-pressed="stickerSet===set.id" @click="stickerSet=set.id">{{set.label}}</button></div></div><div class="sticker-sheet"><button v-for="item in shownStickers" :key="item.id" type="button" class="sheet-sticker" :aria-label="'Add '+item.name+' sticker'" :title="item.name" @click="add(item.url)"><img :src="item.url" alt="" loading="lazy" /></button></div><div class="little-marks"><span aria-hidden="true">Little marks</span><button v-for="glyph in marks" :key="glyph" type="button" :aria-label="'Add '+glyph" @click="add('',glyph)">{{glyph}}</button></div></div>
   <fieldset v-if="selected" class="decoration-controls"><legend>Selected decoration</legend><p class="form-help">{{selected.locked?'Unlock this sticker to arrange it.':'Drag the sticker or its handles on the paper above.'}}</p><label class="lock-toggle"><input v-model="selected.locked" type="checkbox" @change="change" /> Lock position</label><div><button type="button" @click="layer(-1)">Send back</button><button type="button" @click="layer(1)">Bring forward</button><button type="button" class="remove-key" @click="remove">Remove sticker</button></div></fieldset>
  </div>

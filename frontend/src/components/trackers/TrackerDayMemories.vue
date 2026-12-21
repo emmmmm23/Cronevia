@@ -28,15 +28,61 @@ onBeforeUnmount(()=>generation++)
  </section>
 </template>
 <style scoped>
-.day-memories{margin:28px auto 0;max-width:840px;padding-top:22px;border-top:1px solid #c8bda5;color:#514b40}
-.day-memories h4{font:26px/1.3 Caveat,cursive;color:#796548;margin:0 0 16px}
-.day-memory-list{display:grid;gap:18px;align-items:start}
-.day-memory{min-width:0;padding:16px;border:1px solid #d7c9af;border-radius:5px;background:#fffdf3}
-.day-memory time{display:block;font:21px/1.3 Caveat,cursive;color:#806443}
-.day-memory p{font:14px/1.75 Inter,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
-.day-memory figure{margin:14px 0 0;min-width:0}
-.day-memory img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;border-radius:3px;background:#eee8d8}
-.photo-state{display:grid;justify-items:start;gap:8px;font:13px/1.6 Inter,sans-serif;color:#817357;padding:12px 0}
-.photo-state button{min-height:44px;padding:8px 12px;border:1px solid #c8bda5;border-radius:4px}
-@media(min-width:651px){.day-memory-list{grid-template-columns:repeat(2,minmax(0,1fr))}.day-memory:only-child{grid-column:1/-1;max-width:560px;width:100%}}
+.day-memories {
+  margin: 28px auto 0;
+  max-width: 840px;
+  color: #47392d;
+  text-align: left;
+}
+.day-memories h4 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  font: 600 26px/1.3 'Crimson Text',Georgia,serif;
+}
+.day-memories h4::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: .35;
+}
+.day-memory-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr));
+  gap: 24px 18px;
+  align-items: start;
+}
+.day-memory {
+  position: relative;
+  min-width: 0;
+  padding: 20px 18px 16px;
+  border: 1px solid #dbcfb6;
+  border-radius: 3px;
+  background: #fffcf2;
+  box-shadow: 0 3px 6px #57412512;
+}
+.day-memory::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 16px;
+  width: 60px;
+  height: 16px;
+  transform: rotate(4deg);
+  background: repeating-linear-gradient(115deg,#fff4 0 3px,transparent 3px 7px),color-mix(in srgb,var(--tracker-accent,#9b7750) 45%,#fff2cb);
+  opacity: .82;
+}
+.day-memory time {display: block; font: 600 20px/1.3 'Crimson Text',Georgia,serif; color: #734531}
+.day-memory p {
+  margin-top: 8px;
+  font: 15px/28px var(--font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: repeating-linear-gradient(transparent 0 27px,#93784c26 27px 28px);
+}
+.day-memory figure {margin: 14px 0 0; min-width: 0}
+.day-memory img {display: block; width: 100%; max-height: 360px; object-fit: contain; background: #f5efe1}
+.photo-state {display: grid; justify-items: start; gap: 8px; font: 14px/1.6 var(--font-sans)}
+.photo-state button {min-height: 44px; padding: 8px 14px; border: 1px solid #a59681; border-radius: 8px; cursor: pointer}
 </style>

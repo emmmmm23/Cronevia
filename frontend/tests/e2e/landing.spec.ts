@@ -36,8 +36,7 @@ test('signed-in visitors can view the public page and reach their protected home
  await page.goto('/profile');await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Cronevia',exact:true}).click();await expect(page).toHaveURL(/\/home$/)
 })
 test('sign-in defaults to home and honors an explicit private destination',async({page})=>{
- const f=await fixture(page)
- await page.addInitScript(()=>{for(const key of Object.keys(localStorage))if(key.endsWith('-auth-token'))localStorage.removeItem(key)})
+ const f=await fixture(page,false)
  for(const destination of ['', '?redirect=%2Fprofile']){
   await page.goto('/login'+destination);await expect(page.getByRole('heading',{name:'Welcome Back'})).toBeVisible()
   await page.getByLabel('Email Address',{exact:true}).fill(f.user.email);await page.getByLabel('Password',{exact:true}).fill('fixture-password-only')

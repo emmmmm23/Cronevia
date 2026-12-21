@@ -6,7 +6,7 @@ import themeColors from './scripts/theme-colors.mjs'
 import {validatePublicEnv} from './scripts/public-env.mjs'
 import journalInvitesDev from './scripts/journal-invites-dev.mjs'
 
-export default defineConfig(({mode})=>{
+export default defineConfig(({mode, command})=>{
   validatePublicEnv(loadEnv(mode,process.cwd(),'VITE_'))
   return {
   base: '/',
@@ -26,6 +26,7 @@ export default defineConfig(({mode})=>{
   },
   css: { postcss: { plugins: [themeColors()] } },
   build: { sourcemap: false },
-  esbuild: { drop: process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : [] },
+  // Preview and staging builds can access real accounts even with a custom NODE_ENV.
+  esbuild: { drop: command === 'build' || process.env.NODE_ENV === 'production' ? ['console', 'debugger'] : [] },
   }
 })

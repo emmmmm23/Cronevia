@@ -61,17 +61,14 @@ export async function saveBoard(board:TrackerBoard) {
 export async function uploadTrackerImage(file:File) {
   if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)||file.size>5*1024*1024)throw new Error('Choose a JPG, PNG, WebP, or GIF under 5 MB.')
   const user=await requireUser(), path=user.id+'/trackers/'+crypto.randomUUID()+'.'+file.type.split('/')[1]
-  const r=await supabase.storage.from('cronevia-media').upload(path,file,{contentType:file.type,upsert:false})
+  const r=await supabase.storage.from('cronevia-media').upload(path,file,{contentType:file.type,upsert:false,cacheControl:'0'})
   if(r.error)throw r.error
   return path
 }
-const signedCache=new Map<string,{url:string;until:number}>()
 export async function trackerAssetUrl(path:string) {
   if(path.startsWith('/stickers-builtin/'))return path
-  const cached=signedCache.get(path)
-  if(cached&&cached.until>Date.now())return cached.url
-  const r=await supabase.storage.from('cronevia-media').createSignedUrl(path,3600)
+  // Recheck storage access on each load, including after a switch of account.
+  const r=await supabase.storage.from('cronevia-media').createSignedUrl(path,60)
   if(r.error)throw r.error
-  signedCache.set(path,{url:r.data.signedUrl,until:Date.now()+3000000})
   return r.data.signedUrl
 }

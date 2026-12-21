@@ -20,6 +20,19 @@ export const useAuthStore = defineStore('auth', () => {
   const initialized = ref(false), loading = ref(false), securityChecked = ref(false), mfaRequired = ref(false)
   const recoverySession = ref(false)
   const inlineReauth=ref(false)
+  // Only send logout notices. Never send sessions, even to another same-origin tab.
+  let signOutChannel: BroadcastChannel | undefined
+  function watchSignOut(id?: string) {
+    signOutChannel?.close()
+    signOutChannel = undefined
+    if (!id || typeof BroadcastChannel === 'undefined') return
+    try {
+      signOutChannel = new BroadcastChannel('cronevia:logout:' + id)
+      signOutChannel.onmessage = ({data}) => {
+        if (data === 'logout' && supabaseUser.value?.id === id) window.location.replace('/login')
+      }
+    } catch { /* Restricted browser contexts may block channels. */ }
+  }
   const isAuthenticated = computed(() => supabaseUser.value !== null && !recoverySession.value)
   const user = computed<User | null>(() => {
     if (!supabaseUser.value || !profile.value) return null
@@ -102,6 +115,7 @@ export const useAuthStore = defineStore('auth', () => {
         }
         if(recoverySession.value)return
         const changed=supabaseUser.value?.id!==session?.user.id
+        if (changed || (session && !signOutChannel)) watchSignOut(session?.user.id)
         supabaseUser.value=session?.user||null
         if(changed){profile.value=null;securityChecked.value=false;clearFeatureState()}
         if(!session){generation++;mfaRequired.value=false;recoverySession.value=false;clearAccountTheme()}
@@ -154,9 +168,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
   async function logout() {
     loading.value=true
+    signOutChannel?.postMessage('logout')
+    watchSignOut()
+    let cleared = false
     try {
-      const {error}=await supabase.auth.signOut()
-      if(error)await supabase.auth.signOut({scope:'local'})
+      const {error}=await supabase.auth.signOut({scope:'global'})
+      cleared = !error || !(await supabase.auth.signOut({scope:'local'})).error
       return !error
     }catch{return false
     }finally{
@@ -164,6 +181,8 @@ export const useAuthStore = defineStore('auth', () => {
       clearBrowserSession()
       generation++;supabaseUser.value=null;profile.value=null;securityChecked.value=false;mfaRequired.value=false;recoverySession.value=false
       clearFeatureState();clearAccountTheme();loading.value=false
+      // A failed offline sign-out can leave the SDK holding a live session.
+      if (!cleared) window.location.replace('/login?notice=local_sign_out_only')
     }
   }
   async function updateProfile(updates:{full_name?:string;username?:string;bio?:string;avatar_url?:string;timezone?:string;locale?:string}) {

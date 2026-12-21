@@ -74,6 +74,7 @@
             </router-link>
           </div>
 
+          <p class="mb-4 text-sm text-gray-600">For privacy, refreshing this page or opening a new tab requires signing in again.</p>
           <!-- Submit Button -->
           <button
             type="submit"

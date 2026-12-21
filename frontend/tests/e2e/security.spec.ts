@@ -1,8 +1,8 @@
 import {test,expect,type Page} from '@playwright/test'
-import {fixture,noOverflow,owner} from './planner-fixture'
+import {fixture,noOverflow,owner,legacyAuthKey} from './planner-fixture'
 import {mkdir} from 'node:fs/promises'
-async function securityFixture(page:Page,enabled=false){
- const core=await fixture(page)
+async function securityFixture(page:Page,enabled=false,signedIn=true){
+ const core=await fixture(page,signedIn)
  // All requests are intercepted locally. No hosted account or real OTP is used.
  const factors:any[]=enabled?[{id:'factor-one',factor_type:'totp',status:'verified',friendly_name:'My authenticator',created_at:new Date().toISOString()}]:[]
  let prefs:any={user_id:owner,theme:'vintage',timezone:'Asia/Manila',email_notifications:true}
@@ -87,7 +87,6 @@ test('2FA enrollment stays pending until verified, gates new sessions and verifi
  await expect(card.locator('.authenticator-qr')).toHaveCount(0)
  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('FIXTURESETUPKEYONLY')
  // A new password-only session cannot fetch private profile/content before 2FA.
- await page.evaluate(session=>{const key=Object.keys(localStorage).find(k=>k.endsWith('-auth-token'))!;localStorage.setItem(key,JSON.stringify(session))},f.session())
  const before=f.calls.profile
  await page.goto('/trips')
  await expect(page).toHaveURL(/verify-2fa/)
@@ -98,7 +97,8 @@ test('2FA enrollment stays pending until verified, gates new sessions and verifi
  await page.getByLabel('Authenticator code',{exact:true}).fill('123456')
  await page.getByRole('button',{name:'Verify and continue'}).click()
  await expect(page).toHaveURL(/\/trips$/)
- await page.goto('/settings')
+ await page.getByRole('button',{name:/profile menu/}).click()
+ await page.getByRole('link',{name:'Settings',exact:true}).click()
  await card.getByRole('button',{name:'Remove authenticator',exact:true}).click()
  await card.getByLabel('Code from the authenticator being removed').fill('000000')
  await card.getByRole('button',{name:'Verify and remove'}).click()
@@ -136,8 +136,7 @@ test('cancelled setup is cleaned up and current password is verified without rep
 })
 
 for(const width of [390,1440])test('landing fallback opens isolated recovery, blocks journal navigation and requires sign-in afterwards at '+width,async({page})=>{
- const f=await securityFixture(page)
- await page.addInitScript(()=>{for(const key of Object.keys(localStorage))if(key.endsWith('-auth-token'))localStorage.removeItem(key)})
+ const f=await securityFixture(page,false,false)
  await page.setViewportSize({width,height:900})
  const recovery=f.session('aal1',true)
  const fragment=new URLSearchParams({access_token:recovery.access_token,refresh_token:'fixture',expires_in:'3600',token_type:'bearer',type:'recovery'})
@@ -161,10 +160,10 @@ for(const width of [390,1440])test('landing fallback opens isolated recovery, bl
 })
 
 test('recovery stays tied to its email account when a different account was previously signed in',async({page})=>{
- const f=await securityFixture(page),other='22222222-2222-4222-8222-222222222222'
+ const f=await securityFixture(page,false,false),other='22222222-2222-4222-8222-222222222222'
  const previous={...f.session(),user:{...f.user(),id:other}}
  const parts=previous.access_token.split('.');parts[1]=Buffer.from(JSON.stringify({...JSON.parse(Buffer.from(parts[1],'base64url').toString()),sub:other})).toString('base64url');previous.access_token=parts.join('.')
- await page.addInitScript(value=>{const key=Object.keys(localStorage).find(k=>k.endsWith('-auth-token'));if(key)localStorage.setItem(key,JSON.stringify(value))},previous)
+ await page.addInitScript(({key,previous})=>localStorage.setItem(key,JSON.stringify(previous)),{key:legacyAuthKey,previous})
  const recovery=f.session('aal1',true)
  await page.goto('/reset-password#'+new URLSearchParams({access_token:recovery.access_token,refresh_token:'fixture',type:'recovery'}))
  await page.getByLabel('New Password',{exact:true}).fill('fixture-account-a-password-12')
@@ -215,8 +214,7 @@ test('a temporary restriction failure offers retry instead of calling a new emai
 })
 
 test('expired, wrongly marked and reloaded recovery links cannot become an account login',async({page})=>{
- const f=await securityFixture(page)
- await page.addInitScript(()=>{for(const key of Object.keys(localStorage))if(key.endsWith('-auth-token'))localStorage.removeItem(key)})
+ const f=await securityFixture(page,false,false)
  await page.goto('/reset-password#error=access_denied&error_code=otp_expired&error_description=private-diagnostic')
  await expect(page).toHaveURL(/\/reset-password$/)
  await expect(page.getByRole('alert')).toContainText('missing, expired, or already used')
@@ -234,21 +232,17 @@ test('expired, wrongly marked and reloaded recovery links cannot become an accou
  expect(f.calls.password).toBe(0);expect(f.calls.profile).toBe(0)
 })
 
-test('sessions saved by an older recovery flow are quarantined instead of opening the journal',async({page})=>{
- const f=await securityFixture(page),recovery=f.session('aal1',true)
- await page.addInitScript(value=>{const key=Object.keys(localStorage).find(k=>k.endsWith('-auth-token'));if(key)localStorage.setItem(key,JSON.stringify(value))},recovery)
+test('legacy recovery sessions are discarded without opening the journal',async({page})=>{
+ const f=await securityFixture(page,false,false),recovery=f.session('aal1',true)
+ await page.addInitScript(({key,recovery})=>localStorage.setItem(key,JSON.stringify(recovery)),{key:legacyAuthKey,recovery})
  await page.goto('/journal')
- await expect(page).toHaveURL(/\/reset-password$/)
- await expect(page.getByLabel('New Password',{exact:true})).toBeVisible()
+ await expect(page).toHaveURL(/\/login\?redirect=/)
  expect(f.calls.profile).toBe(0)
  expect(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).not.toContain(recovery.access_token)
- await page.getByRole('button',{name:'Cancel and return to sign in'}).click()
- await expect(page).toHaveURL(/\/login$/)
 })
 
 test('reset requests use the dedicated callback and show the same email confirmation without signing in',async({page})=>{
- await securityFixture(page)
- await page.addInitScript(()=>{for(const key of Object.keys(localStorage))if(key.endsWith('-auth-token'))localStorage.removeItem(key)})
+ await securityFixture(page,false,false)
  let callback='',email=''
  await page.route('**/auth/v1/recover**',route=>{callback=new URL(route.request().url()).searchParams.get('redirect_to')||'';email=route.request().postDataJSON().email;return route.fulfill({status:200,contentType:'application/json',body:'{}'})})
  await page.goto('/forgot-password')
@@ -285,7 +279,7 @@ test('an expired drafting session can finish 2FA without losing the draft',async
  await page.getByLabel('Authenticator code',{exact:true}).fill('123456')
  await page.getByRole('button',{name:'Verify and continue'}).click()
  await expect(page).toHaveURL(/127\.0\.0\.1:5177\/home$/)
- await page.goto('/trips/new')
+ await page.evaluate(()=>{history.pushState({},'', '/trips/new');window.dispatchEvent(new PopStateEvent('popstate'))})
  await page.getByLabel('Trip name',{exact:true}).fill('Keep my private draft')
  const expired=(r:any)=>r.fulfill({status:401,contentType:'application/json',body:JSON.stringify({code:'bad_jwt',message:'JWT expired'})})
  await page.route('**/auth/v1/user',expired)

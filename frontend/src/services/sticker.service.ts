@@ -185,7 +185,7 @@ export async function uploadStickerAsset(file: File, uploadId: string = crypto.r
   check(
     await supabase.storage
       .from('stickers-custom')
-      .upload(path, file, { contentType: file.type, upsert: true })
+      .upload(path, file, { contentType: file.type, upsert: true, cacheControl: '0' })
   )
 
   // Create database row

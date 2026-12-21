@@ -6,7 +6,6 @@ import { onClickOutside } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { useEditingViewport } from '@/composables/useEditingViewport'
 import AppSheet from '@/components/shared/AppSheet.vue'
-import '@/components/trackers/tracker-sheet.css'
 import TrackerChart from '@/components/trackers/TrackerChart.vue'
 import TrackerPaper from '@/components/trackers/TrackerPaper.vue'
 import TrackerEditor from '@/components/trackers/TrackerEditor.vue'
@@ -17,7 +16,12 @@ import {directGridKinds} from '@/types/tracker-grid'
 import TrackerDesignEditor from '@/components/trackers/TrackerDesignEditor.vue'
 import { loadTrackers, saveTracker, saveBoard, removeTracker, trackerError } from '@/services/trackers.service'
 import { defaultDesign, displayValue, fromStarter, kindLabels, localDate, monthDays, monthLabel, onSchedule, shiftMonth, starters, summarize, type CreativeTracker, type TrackerBoard, type TrackerLog, type TrackerStarter, type TrackerDesign } from '@/types/trackers'
+import TrackerHills from '@/components/trackers/TrackerHills.vue'
+import TrackerMini from '@/components/trackers/TrackerMini.vue'
+import TrackerStillLife from '@/components/trackers/TrackerStillLife.vue'
+import TrackerMark from '@/components/trackers/TrackerMark.vue'
 import './trackers.css'
+import '@/components/trackers/tracker-sheet.css'
 useEditingViewport()
 const auth=useAuthStore(),route=useRoute(),router=useRouter()
 const timezone=computed(()=>auth.profile?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC')
@@ -121,14 +125,32 @@ async function destroy(tracker:CreativeTracker){
  try{await removeTracker(tracker.id);trackers.value=trackers.value.filter(t=>t.id!==tracker.id);logs.value=logs.value.filter(l=>l.tracker_id!==tracker.id);notice.value='Tracker deleted.';if(route.params.id===tracker.id)await router.push('/trackers')}
  catch(e){error.value=trackerError(e)}finally{actionBusy.value=false}
 }
+function markFor(tracker: CreativeTracker) {
+ return starters.find(s => s.kind === tracker.kind && s.name === tracker.name)?.key || tracker.kind
+}
+const coverArt:Record<string,string> = {
+ 'coffee-habit':'teacup',coffee:'teacup','gym-habit':'dumbbell',habits:'books',
+ 'walk-days':'sneaker',walking:'sneaker',steps:'sneaker',sleep:'moon',mood:'rainbow',
+ anxiety:'daisy',activities:'sunrise',custom:'letter',habit:'plant',category:'rainbow',
+ quantity:'water',duration:'sunrise',count:'goldstar'
+}
+function coverFor(tracker:CreativeTracker) {
+ const key = markFor(tracker)
+ if (key==='coke-habit' || key==='coke') return ''
+ const firstSticker = tracker.design.decorations.find(d => /^\/stickers-builtin\/[a-zA-Z0-9_-]+\.svg$/.test(d.asset))
+ if (firstSticker) return firstSticker.asset
+ const art = tracker.name.trim().toLowerCase()==='walking' ? 'sneaker' : coverArt[key]
+ return art ? '/stickers-builtin/kit-'+art+'.svg' : ''
+}
 function summary(tracker:CreativeTracker){
  const data=summarize(tracker,logs.value.filter(l=>l.tracker_id===tracker.id),month.value,today.value)
- if(!data.days)return 'An open page. No days logged yet.'
- if(tracker.kind==='habit')return data.yes+' days marked Yes · '+data.days+' days logged'
- if(tracker.kind==='sleep')return data.average.toFixed(1)+' h/day (including naps) · '+data.days+' wake-up dates logged'
- if(tracker.kind==='category')return data.days+' days in color · '+data.missing+' scheduled days unlogged'
- if(tracker.kind==='custom')return data.days+' days with entries'
- return data.total.toLocaleString('en-PH',{maximumFractionDigits:1})+' '+tracker.unit+' total · '+data.days+' days logged'
+ const days = data.days === 1 ? '1 day' : data.days + ' days'
+ if(!data.days)return 'No days logged yet'
+ if(tracker.kind==='habit')return data.yes + (data.yes===1?' day':' days') + ' marked Yes · ' + days + ' logged'
+ if(tracker.kind==='sleep')return data.average.toFixed(1)+' h/day including naps · '+days+' logged'
+ if(tracker.kind==='category')return days+' in color · '+data.missing+' scheduled without a log'
+ if(tracker.kind==='custom')return days+' with entries'
+ return data.total.toLocaleString('en-PH',{maximumFractionDigits:1})+' '+tracker.unit+' total · '+days+' logged'
 }
 function configureBoard(){boardDraft.value=cloneTracker(board.value);boardError.value=''}
 function toggleBoard(id:string){
@@ -171,10 +193,16 @@ const weeklySteps=computed(()=>{
 <template>
  <section class="trackers-page" :class="{'tracker-detail-page':!!route.params.id,'calendar-notebook':selected&&!directGridKinds.includes(selected.kind)&&!yearly}">
   <div class="trackers-wrap">
-   <header v-if="!route.params.id" class="trackers-hero"><div class="hero-words"><h1>Your days, in color.</h1><p class="tracker-intro">Every tracker is a card. Punch a hole for each day it happens: a walk, a glass of water, a good night’s sleep.</p></div><div class="hero-card" aria-hidden="true"><div class="hero-card-face"><span class="hero-card-print">Daily card</span><b>Walk</b><div class="hero-holes"><i v-for="n in 14" :key="n" :class="{punched:[1,2,4,5,6,8,9,11,12].includes(n),fresh:n===12}"></i></div></div><span class="hero-slot"></span></div></header>
+   <header v-if="!route.params.id" class="trackers-hero">
+    <div><p class="tracker-eyebrow">Trackers</p>
+     <h1>Your days, <em>in color.</em></h1>
+     <p class="tracker-intro">A month of small moments, one day at a time.</p>
+    </div>
+    <TrackerHills class="tracker-illustration" />
+   </header>
    <div v-if="notice" role="status" class="tracker-notice"><span>✓</span>{{notice}}<button aria-label="Dismiss confirmation" @click="notice=''">×</button></div>
    <nav v-if="!selected" class="tracker-navigation" aria-label="Tracker workspace"><div><button v-for="item in [{id:'today',label:'Today'},{id:'notebooks',label:'My trackers'},{id:'board',label:'Monthly board'}]" :key="item.id" :aria-pressed="tab===item.id" @click="setTab(item.id)">{{item.label}}</button></div><button class="tracker-primary" @click="start(starters.at(-1)!)">＋ Create tracker</button></nav>
-   <div class="tracker-period"><div><RouterLink v-if="route.params.id" to="/trackers" class="back-to-trackers">← My trackers</RouterLink><span v-else class="period-note">{{tab==='today'?'A small check-in with yourself.':tab==='board'?'Your month, on one lovely spread.':'Pages for the things you care about.'}}</span></div><div class="month-switcher"><button aria-label="Previous month" @click="moveMonth(-1)">‹</button><label><span class="sr-only">View month</span><input :value="month" type="month" min="1900-01" max="2100-12" @change="changeMonth" /></label><button aria-label="Next month" @click="moveMonth(1)">›</button></div></div>
+   <div class="tracker-period"><div v-if="route.params.id"><RouterLink to="/trackers" class="back-to-trackers">← My trackers</RouterLink></div><div class="month-switcher"><button aria-label="Previous month" @click="moveMonth(-1)">‹</button><label><span class="sr-only">View month</span><input :value="month" type="month" min="1900-01" max="2100-12" @change="changeMonth" /></label><button aria-label="Next month" @click="moveMonth(1)">›</button></div></div>
    <div v-if="error" class="tracker-load-error" role="alert"><h2>Your notebook couldn’t open just yet.</h2><p>{{error}}</p><button class="tracker-secondary" @click="load">Try again</button></div>
    <div v-if="loading" role="status" class="tracker-loading"><span>✧</span> Gathering your pages…</div>
    <template v-else>
@@ -206,29 +234,44 @@ const weeklySteps=computed(()=>{
     </template>
     <div v-else-if="route.params.id" class="tracker-empty"><h2>This tracker isn’t in your notebook.</h2><RouterLink to="/trackers">Return to my trackers</RouterLink></div>
     <template v-else-if="tab==='today'">
-     <div class="today-heading"><div><h2>A little of today.</h2><p>{{recordedToday}} of {{dueToday.length}} scheduled trackers have a log. No rush.</p></div><label>Check-in date<input v-model="selectedDay" type="date" :max="today" /></label></div>
-     <div v-if="!active.length" class="tracker-empty"><span>☘</span><h3>Your first little ritual starts here.</h3><p>Pick a page below, or create a tracker of your own.</p><button class="tracker-primary" @click="tab='notebooks'">Choose a starter page</button></div>
-     <section v-for="group in todayGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="today-grid"><article v-for="tracker in group.items" :key="tracker.id" :style="{'--ink-accent':tracker.design.accent}"><div><span>{{kindLabels[tracker.kind]}}</span><h3>{{tracker.name}}</h3><p :class="{unlogged:!currentLogs(tracker).length}">{{displayValue(tracker,currentLogs(tracker))}}</p></div><button :aria-label="(currentLogs(tracker).length?'Edit ':'Log ')+tracker.name" @click="openLog(tracker,selectedDay)">{{trackerSection(tracker)==='habits'?'Open calendar':currentLogs(tracker).length?'Edit day':'Log day'}} ↗</button></article></div></section>
+     <div class="today-heading"><div><p class="tracker-eyebrow">Daily log</p><h2>Check in</h2><p>{{recordedToday}} of {{dueToday.length}} scheduled trackers logged.</p></div><label>Check-in date<input v-model="selectedDay" type="date" :max="today" /></label></div>
+     <div v-if="!active.length" class="tracker-empty"><span>☘</span><h3>Ready to start?</h3><p>Choose a template or create your own tracker.</p><button class="tracker-primary" @click="tab='notebooks'">Choose a starter page</button></div>
+     <section v-for="group in todayGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="today-grid"><article v-for="tracker in group.items" :key="tracker.id" :style="{'--ink-accent':tracker.design.accent}"><TrackerMark :kind="markFor(tracker)"/><div><span>{{kindLabels[tracker.kind]}}</span><h3>{{tracker.name}}</h3><p :class="{unlogged:!currentLogs(tracker).length}">{{displayValue(tracker,currentLogs(tracker))}}</p></div><button :aria-label="(currentLogs(tracker).length?'Edit ':'Log ')+tracker.name" @click="openLog(tracker,selectedDay)">{{trackerSection(tracker)==='habits'?'Open calendar':currentLogs(tracker).length?'Edit day':'Log day'}} ↗</button></article></div></section>
     </template>
     <template v-else-if="tab==='notebooks'">
-     <div class="collection-topline"><h2>{{showArchived?'Pages kept safely':'Your little collection'}} <span>{{collection.length.toString().padStart(2,'0')}}</span></h2><button class="text-action" @click="showArchived=!showArchived">{{showArchived?'Show active trackers':'Archived trackers'}}</button></div>
-     <div v-if="collection.length"><section v-for="group in collectionGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="notebook-collection" :class="'rack-'+Math.min(group.items.length,3)"><article v-for="tracker in group.items" :key="tracker.id" class="notebook-card"><button class="open-notebook" :style="{'--ink-accent':tracker.design.accent}" @click="openTracker(tracker)"><div class="mini-paper" :class="'mini-'+tracker.kind"><span class="card-print"><span>{{kindLabels[tracker.kind]}}</span><span>{{monthLabel(month)}}</span></span><h3>{{tracker.design.heading||tracker.name}}</h3><div class="mini-cells"><i v-for="day in monthDays(month)" :key="day" :class="{colored:currentLogs(tracker,day).length}"><span>{{Number(day.slice(8))}}</span></i></div><p class="card-summary">{{summary(tracker)}}</p></div><strong v-if="tracker.design.heading&&tracker.design.heading!==tracker.name" class="card-name">{{tracker.name}}</strong><span class="open-page-label">Open this card <b aria-hidden="true">↗</b></span></button><div class="notebook-actions"><button @click="editTracker(tracker)">Edit</button><button @click="duplicate(tracker)">Duplicate design</button><button :disabled="actionBusy" @click="archive(tracker)">{{tracker.archived?'Restore':'Archive'}}</button></div></article></div></section></div>
+     <div class="collection-topline"><h2>{{showArchived?'Archive':'My trackers'}} <span>{{collection.length.toString().padStart(2,'0')}}</span></h2><button class="text-action" @click="showArchived=!showArchived">{{showArchived?'Show active trackers':'Archived trackers'}}</button></div>
+     <div v-if="collection.length"><section v-for="group in collectionGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="notebook-collection" :data-size="group.items.length"><article v-for="tracker in group.items" :key="tracker.id" class="notebook-card" :style="{'--ink-accent':tracker.design.accent}"><button class="open-notebook" @click="openTracker(tracker)">
+        <span class="tracker-card-title">
+          <span class="card-lettering">
+           <span class="notebook-label">{{kindLabels[tracker.kind]}}</span>
+           <strong>{{tracker.name}}</strong>
+           <span v-if="tracker.design.heading && tracker.design.heading!==tracker.name" class="custom-heading">{{tracker.design.heading}}</span>
+          </span>
+          <span class="card-stamp" aria-hidden="true">
+           <img v-if="coverFor(tracker)" :src="coverFor(tracker)" alt="" draggable="false" />
+           <TrackerMark v-else :kind="markFor(tracker)"/>
+          </span>
+        </span>
+        <TrackerMini :tracker="tracker" :logs="logs" :month="month" :today="today" />
+        <span class="card-summary">{{summary(tracker)}}<span aria-hidden="true">↗</span></span>
+       </button>
+       <div class="notebook-actions"><button @click="editTracker(tracker)">Edit</button><button @click="duplicate(tracker)">Duplicate design</button><button :disabled="actionBusy" @click="archive(tracker)">{{tracker.archived?'Restore':'Archive'}}</button></div></article></div></section></div>
      <div v-else-if="showArchived" class="tracker-empty"><h3>No pages in the archive.</h3><p>Archived trackers keep their past entries.</p></div>
-     <div v-else class="first-notebook-note"><span class="empty-slot" aria-hidden="true"></span><p>Your rack is empty.<br /><em>Take a blank card below to start.</em></p></div>
-     <section v-if="!showArchived" class="starter-section" aria-labelledby="starter-title"><div class="starter-intro"><h2 id="starter-title">A page for every little thing.</h2><p>Take a blank card. You can change its name, colors and rhythm later.</p></div><section v-for="group in starterGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="'Start '+group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="starter-grid"><button v-for="starter in group.items" :key="starter.key" :style="{'--ink-accent':starter.color}" @click="start(starter)"><span class="starter-icon" aria-hidden="true">{{starter.icon}}</span><strong>{{starter.name}}</strong><p>{{starter.description}}</p><span class="starter-add">Start this card <b aria-hidden="true">＋</b></span></button></div></section></section>
+
+     <section v-if="!showArchived" class="starter-section" aria-labelledby="starter-title"><div class="starter-title-row"><TrackerStillLife class="starter-sketch" /><h2 id="starter-title">{{collection.length?'Start another tracker':'Choose your first tracker'}}</h2><p>Pick a template and make it yours.</p></div><section v-for="group in starterGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="'Start '+group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="starter-grid"><button v-for="starter in group.items" :key="starter.key" :style="{'--ink-accent':starter.color}" @click="start(starter)"><TrackerMark class="starter-icon" :kind="starter.key"/><strong>{{starter.name}}</strong><p>{{starter.description}}</p><span class="starter-add">Start this page ＋</span></button></div></section></section>
      <section v-if="personalTemplates.length" class="personal-templates"><h2>Your personal templates</h2><p>A design to use again. Your entries stay in their original tracker.</p><button v-for="template in personalTemplates" :key="template.id" class="tracker-secondary" @click="useTemplate(template)">{{template.name}} ＋</button></section>
     </template>
     <template v-else>
-     <div class="board-topline"><div><h2>{{board.name}}</h2></div><div><RouterLink :to="journalLink()" class="tracker-secondary">Link in journal</RouterLink><button class="tracker-primary" @click="configureBoard">✎ Arrange my board</button></div></div>
+     <div class="board-topline"><div><p class="tracker-eyebrow">Monthly board</p><h2>{{board.name}}</h2></div><div><RouterLink :to="journalLink()" class="tracker-secondary">Link in journal</RouterLink><button class="tracker-primary" @click="configureBoard">✎ Arrange my board</button></div></div>
      <div v-if="!boardTrackers.length" class="tracker-empty"><span>✦</span><h3>A month with room for you.</h3><p>Bring your coffee, walks, sleep, and feelings together on one spread.</p><button class="tracker-primary" @click="configureBoard">Choose my trackers</button></div>
      <TrackerPaper v-else :design="board.design" :title="board.name"><div class="paper-month">{{monthLabel(month)}}</div><section v-for="group in boardGroups" :key="group.id" class="tracker-group" :data-group="group.id" :aria-label="group.title"><header><h3>{{group.title}}</h3><p>{{group.description}}</p></header><div class="monthly-board"><article v-for="(tracker,i) in group.items" :key="tracker.id" :class="{wide:board.wide_ids.includes(tracker.id)}"><div class="widget-toolbar"><button :disabled="i===0||actionBusy" :aria-label="'Move '+tracker.name+' earlier'" @click="moveWidget(tracker.id,-1)">↑</button><button :disabled="i===group.items.length-1||actionBusy" :aria-label="'Move '+tracker.name+' later'" @click="moveWidget(tracker.id,1)">↓</button><button class="desktop-widget-size" :disabled="actionBusy" @click="resizeWidget(tracker.id)">{{board.wide_ids.includes(tracker.id)?'Half width':'Full width'}}</button></div><TrackerPaper :design="tracker.design" :title="tracker.name"><TrackerChart :tracker="tracker" :logs="logs" :month="month" :today="today" compact /><p class="board-summary">{{summary(tracker)}}</p><button class="widget-open" @click="openTracker(tracker)">Open tracker <span>↗</span></button><button class="widget-open" @click="openLog(tracker)">＋ Log a day</button></TrackerPaper></article></div></section></TrackerPaper>
     </template>
    </template>
-   <footer class="trackers-footer">Keep the little things. They make a life.</footer>
+
   </div>
   <TrackerEditor v-if="draft" :initial="draft" :allow-kind-choice="chooseTrackerKind" :customize="draft.id===selected?.id" @saved="trackerSaved" @close="draft=null" />
   <TrackerDayNotes v-if="logging&&directGridKinds.includes(logging.tracker.kind)" :key="logging.tracker.id+logging.date" :tracker="logging.tracker" :date="logging.date" :logs="logs" @saved="notesSaved" @choose="chooseNoteDate" @close="logging=null" />
   <TrackerLogEditor v-else-if="logging" :key="logging.tracker.id+logging.date+(logging.fieldId||'')" :tracker="logging.tracker" :date="logging.date" :logs="logs" :timezone="timezone" :field-id="logging.fieldId" @saved="logSaved" @removed="logRemoved" @close="logging=null" />
-  <AppSheet class="tracker-sheet" :model-value="!!boardDraft" title="Make room for your little rhythms" @update:model-value="boardDraft=null"><form v-if="boardDraft" id="board-form" class="board-form" @submit.prevent="keepBoard"><label>Board name<input v-model="boardDraft.name" required maxlength="100" /></label><fieldset><legend>Pages on this spread</legend><label v-for="tracker in active" :key="tracker.id" class="board-choice"><input type="checkbox" :checked="boardDraft.tracker_ids.includes(tracker.id)" @change="toggleBoard(tracker.id)" />{{tracker.name}}</label><p v-if="!active.length">Create a tracker first, then add it to your board.</p></fieldset><TrackerDesignEditor v-model="boardDraft.design" @busy="uploading=$event" /><p v-if="boardError" class="tracker-load-error" role="alert">{{boardError}}</p></form><template #footer><div class="sheet-actions"><button class="tracker-secondary" :disabled="actionBusy||uploading" @click="boardDraft=null">Cancel</button><button class="tracker-primary" form="board-form" type="submit" :disabled="actionBusy||uploading">{{actionBusy?'Saving…':'Keep this spread'}}</button></div></template></AppSheet>
+  <AppSheet class="tracker-sheet" :model-value="!!boardDraft" title="Make room for your little rhythms" @update:model-value="boardDraft=null"><form v-if="boardDraft" id="board-form" class="board-form" @submit.prevent="keepBoard"><label>Board name<input v-model="boardDraft.name" required maxlength="100" /></label><fieldset><legend>Pages on this spread</legend><label v-for="tracker in active" :key="tracker.id" class="board-choice"><input type="checkbox" :checked="boardDraft.tracker_ids.includes(tracker.id)" @change="toggleBoard(tracker.id)" />{{tracker.name}}</label><p v-if="!active.length">Create a tracker first, then add it to your board.</p></fieldset><TrackerDesignEditor :title="boardDraft.name" v-model="boardDraft.design" @busy="uploading=$event" /><p v-if="boardError" class="tracker-load-error" role="alert">{{boardError}}</p></form><template #footer><div class="sheet-actions"><button class="tracker-secondary" :disabled="actionBusy||uploading" @click="boardDraft=null">Cancel</button><button class="tracker-primary" form="board-form" type="submit" :disabled="actionBusy||uploading">{{actionBusy?'Saving…':'Keep this spread'}}</button></div></template></AppSheet>
  </section>
 </template>

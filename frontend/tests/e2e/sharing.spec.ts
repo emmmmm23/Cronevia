@@ -1,3 +1,4 @@
+import {mockSignIn} from './auth-fixture'
 import {test,expect,type Page} from '@playwright/test'
 import {loadEnv} from 'vite'
 const env=loadEnv('development',process.cwd(),'VITE_'),host=new URL(env.VITE_SUPABASE_URL).hostname
@@ -10,7 +11,7 @@ async function fixture(page:Page,initialRole:'owner'|'viewer'|'editor'='viewer',
  let entry:any={id:entryId,journal_id:journal,user_id:actor,version:1,title:'A shared afternoon',content:'A page we keep together.',entry_date:'2026-10-29',visibility:'friends',scrapbook_layout:empty(),tags:[],created_at:'2026-10-29T00:00:00Z',updated_at:'2026-10-29T00:00:00Z'}
  const user={id:actor,email:'journal-reader@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-29T00:00:00Z',factors:[]}
  const session={access_token:`${Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')}.${Buffer.from(JSON.stringify({sub:actor,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aud:'authenticated',aal:'aal1'})).toString('base64url')}.fixture`,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user}
- if(signedIn)await page.addInitScript(({key,session})=>localStorage.setItem(key,JSON.stringify(session)),{key:`sb-${host.split('.')[0]}-auth-token`,session})
+ if(signedIn)await mockSignIn(page,session)
  await page.route(`https://${host}/**`,async route=>{
   const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').pop(),body=request.method()==='POST'?request.postDataJSON():{}
   const json=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data),headers:{'content-range':Array.isArray(data)?`0-${Math.max(0,data.length-1)}/${data.length}`:'0-0/1'}})
@@ -54,7 +55,11 @@ test('invitation fragment is removed; sign-in and registration retain the pendin
  await page.getByLabel('Email Address').fill('journal-reader@example.test');await page.getByLabel('Password',{exact:true}).fill('example-password-123')
  await page.getByRole('button',{name:'Sign In',exact:true}).click();await expect(page).toHaveURL(invitationUrl)
  await expect(page.getByRole('button',{name:'Accept invitation'})).toBeVisible();expect(f.accepts).toBe(0)
- await page.reload();await expect(page.getByRole('button',{name:'Accept invitation'})).toBeVisible();expect(f.accepts).toBe(0)
+ await page.reload()
+ await page.getByRole('link',{name:'Sign in',exact:true}).click()
+ await page.getByLabel('Email Address').fill('journal-reader@example.test');await page.getByLabel('Password',{exact:true}).fill('example-password-123')
+ await page.getByRole('button',{name:'Sign In',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Accept invitation'})).toBeVisible();expect(f.accepts).toBe(0)
  await page.getByRole('button',{name:'Accept invitation'}).click();await expect(page).toHaveURL('/journal?journal='+journal);expect(f.accepts).toBe(1)
  await noOverflow(page)
 })

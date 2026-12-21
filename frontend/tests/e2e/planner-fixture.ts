@@ -1,3 +1,4 @@
+import {mockSignIn} from './auth-fixture'
 import {expect,type Page} from '@playwright/test'
 import {loadEnv} from 'vite'
 import {mkdir} from 'node:fs/promises'
@@ -6,7 +7,8 @@ export const owner='11111111-1111-4111-8111-111111111111',tripId='55555555-5555-
 const uid=(n:number)=>'66666666-6666-4666-8666-'+String(n).padStart(12,'0')
 const blank=()=>({version:1,pages:[{id:'page-left',elements:[]},{id:'page-right',elements:[]}]})
 // These are local fixtures, never real account data or hosted persistence.
-export async function fixture(page:Page){
+export const legacyAuthKey='sb-'+host.split('.')[0]+'-auth-token'
+export async function fixture(page:Page,signedIn=true){
  // Block paid basemap traffic in fixture tests; provider connectivity is checked separately.
  await page.route('https://api.mapbox.com/**', route => route.abort())
  await page.route('https://tile.googleapis.com/**', route => {
@@ -17,7 +19,7 @@ export async function fixture(page:Page){
  })
  const user={id:owner,email:'planner@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-14T00:00:00Z'}
  const session={access_token:Buffer.from(JSON.stringify({alg:'HS256'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:owner,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aud:'authenticated',aal:'aal1'})).toString('base64url')+'.fixture',refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user}
- await page.addInitScript(({key,session})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(session))},{key:'sb-'+host.split('.')[0]+'-auth-token',session})
+ if(signedIn)await mockSignIn(page,session)
  const db:Record<string,any[]>={trips:[{id:tripId,user_id:owner,title:'A slow weekend by the coast',destination:'Batanes',description:'A little walking, a little sea air. Leave space for the unexpected.',start_date:'2026-10-14',end_date:'2026-10-16',timezone:'Asia/Manila',status:'planning',preparation:[],deleted_at:null}],trip_days:[],itinerary_items:[],media:[],memories:[{id:uid(50),user_id:owner,title:'Light across the water',description:'A fixture moment for local visual review.',memory_date:'2026-10-14',is_archived:false,scrapbook_layout:blank(),deleted_at:null}],journal_entries:[{id:uid(51),user_id:owner,title:'Notes from the shore',content:'Fixture reflection for relationship testing.',entry_date:'2026-10-14',is_archived:false,scrapbook_layout:blank(),deleted_at:null}]}
  let serial=100,fail='',lost=false,lostPlace=false,png=Buffer.from('')
  function ensure(id:string){const t=db.trips.find(t=>t.id===id);if(!t)return;const count=t.start_date?Math.max(1,Math.round((Date.parse(t.end_date||t.start_date)-Date.parse(t.start_date))/86400000)+1):1;for(let n=1;n<=count;n++){if(!db.trip_days.some(d=>d.trip_id===id&&d.day_number===n))db.trip_days.push({id:uid(serial++),trip_id:id,day_number:n,is_ideas:false,title:'Day '+n,date:t.start_date?new Date(Date.parse(t.start_date)+(n-1)*86400000).toISOString().slice(0,10):null})}if(!db.trip_days.some(d=>d.trip_id===id&&d.is_ideas))db.trip_days.push({id:uid(serial++),trip_id:id,day_number:0,is_ideas:true,title:'Ideas',date:null})}

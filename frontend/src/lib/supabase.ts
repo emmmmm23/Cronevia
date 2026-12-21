@@ -10,14 +10,20 @@
  * - Never use service_role key in frontend code
  */
 
-import { hasRecoveryCallback } from '@/services/recovery-boot'
+import '@/services/recovery-boot'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database.types'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 export function clearBrowserSession(){
-  try{window.localStorage.removeItem(authStorageKey);window.localStorage.removeItem(authStorageKey+'-code-verifier')}catch{/* Private browsing can deny storage. */}
+  for (const store of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      for (const suffix of ['', '-code-verifier', '-user']) {
+        window[store].removeItem(authStorageKey + suffix)
+      }
+    } catch { /* Private browsing can deny storage. */ }
+  }
 }
 
 if (!supabaseUrl || !supabaseAnonKey) {
@@ -35,9 +41,10 @@ try {
 }
 
 export const authStorageKey='sb-'+new URL(supabaseUrl).hostname.split('.')[0]+'-auth-token'
-if (hasRecoveryCallback) clearBrowserSession()
+// Discard legacy credentials before the SDK can read them, even on public routes.
+clearBrowserSession()
 
-/** Recovery stays in memory, outside the persisted account session and its cross-tab channel. */
+/** Keep recovery credentials separate from the ordinary in-memory session. */
 export function createRecoveryClient() {
   return createClient(supabaseUrl, supabaseAnonKey, {
     auth: { storageKey: 'cronevia-password-recovery', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -55,14 +62,9 @@ export function createRecoveryClient() {
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     storageKey: authStorageKey,
-    // Store session in localStorage for persistence across page refreshes
-    storage: window.localStorage,
-    
-    // Auto refresh tokens before they expire
+    // Use the SDK's in-memory store. Never broadcast session payloads to other tabs.
+    persistSession: false,
     autoRefreshToken: true,
-    
-    // Persist session across browser tabs
-    persistSession: true,
     
     // Detect session from URL (for email confirmations, password resets)
     detectSessionInUrl: true,
