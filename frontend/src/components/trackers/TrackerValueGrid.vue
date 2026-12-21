@@ -12,13 +12,15 @@ const days=computed(()=>monthDays(props.month)),isSleep=computed(()=>props.track
 const wide=useMediaQuery('(min-width:1024px)')
 const mobile=computed(()=>!wide.value&&!props.compact)
 const calendar=ref<HTMLElement>(),dayEditor=ref<HTMLElement>()
-const mobileDate=computed(()=>activeDay.value||(days.value.includes(props.today)?props.today:days.value.find(day=>day<=props.today)||days.value[0]))
+const mobileDate=computed(()=>activeDay.value||(days.value.includes(lastDay.value)?lastDay.value:days.value.includes(props.today)?props.today:days.value.find(day=>day<=props.today)||days.value[0]))
 const monthOffset=computed(()=>new Date(props.month+'-01T12:00:00').getDay())
 const dayLabel=(date:string)=>new Date(date+'T12:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric',weekday:'short'})
 const dayLogs=(day:string)=>props.logs.filter(l=>l.tracker_id===props.tracker.id&&l.log_date===day)
 const dayHasMemory=(day:string)=>dayLogs(day).some(log=>log.values.note?.trim()||log.values.photo)
 const activeDay=ref(''),snapshot=ref<TrackerLog[]>([]),ranges=ref<SleepRange[]>([]),number=ref(0),dirty=ref(false),busy=ref(false),error=ref(''),status=ref(''),focusCol=ref(0)
 const sleepType=ref<'night'|'nap'>('night')
+// The phone day editor stays on the last day used after the edit bar closes.
+const lastDay=ref('');watch(activeDay,day=>{if(day)lastDay.value=day})
 const step=ref(props.tracker.kind==='steps'?500:props.tracker.kind==='duration'?5:props.tracker.kind==='quantity'?50:1)
 const columns=computed(()=>isSleep.value?24:20),maximum=computed(()=>step.value*columns.value)
 const viewport=ref<HTMLDivElement>(),gesture=ref<{date:string;start:number;end:number;fill:boolean;pointer:number}|null>(null)
@@ -44,6 +46,8 @@ function down(e:PointerEvent,day:string,col:number){if(!prepare(day))return;gest
 function drag(e:PointerEvent){if(!gesture.value||e.pointerId!==gesture.value.pointer)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-grid-col]');if(el?.dataset.gridDay===gesture.value.date)gesture.value.end=Number(el.dataset.gridCol)}
 function up(e:PointerEvent){const g=gesture.value;if(!g||g.pointer!==e.pointerId)return;if(isSleep.value)ranges.value=paintSleep(ranges.value,Math.min(g.start,g.end)*60,(Math.max(g.start,g.end)+1)*60,g.fill,sleepType.value);else number.value=(g.end+1)*step.value;focusCol.value=g.end;dirty.value=true;error.value='';gesture.value=null}
 function cancel(){gesture.value=null;dirty.value=false;if(activeDay.value)choose(activeDay.value)}
+// Put the day away: drops any unsaved change and hides the edit bar.
+function close(){if(busy.value)return;gesture.value=null;dirty.value=false;error.value='';status.value='';activeDay.value=''}
 function chooseMobileDay(day:string){if(choose(day))nextTick(()=>dayEditor.value?.scrollIntoView({block:'start',behavior:'instant'}))}
 function mobileKey(event:KeyboardEvent,col:number){
  const perRow=window.matchMedia('(max-width:359px)').matches?(isSleep.value?4:3):isSleep.value?6:4
@@ -80,7 +84,7 @@ watch(()=>props.month,()=>{if(!dirty.value){if(props.selectedDate.startsWith(pro
    <label v-if="isSleep&&!mobile" class="nap-toggle"><input type="checkbox" :checked="sleepType==='nap'" :disabled="busy" @change="sleepType=($event.target as HTMLInputElement).checked?'nap':'night'" />Mark as a nap</label>
    <label v-else-if="!isSleep">Each box<input v-model.number="step" type="number" :min="tracker.kind==='steps'||tracker.kind==='count'?1:.5" @change="step=Math.max(tracker.kind==='steps'||tracker.kind==='count'?1:.5,Number.isFinite(Number(step))?Number(step):1);if(tracker.kind==='steps'||tracker.kind==='count')step=Math.round(step)" :step="tracker.kind==='steps'||tracker.kind==='count'?1:'any'" :list="'box-sizes-'+tracker.id" :disabled="busy"/>{{tracker.unit}}<datalist :id="'box-sizes-'+tracker.id"><option v-for="v in options" :key="v" :value="v"/></datalist></label>
   </div>
-  <div v-if="activeDay&&!compact&&(dirty||dayLogs(activeDay).length)" class="grid-edit-bar" :aria-label="'Edit '+activeDay"><strong>{{new Date(activeDay+'T12:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric'})}}</strong><span v-if="isSleep">{{(shownRanges.reduce((s,r)=>s+r.end-r.start,0)/60).toFixed(1)}} hours selected</span><label v-else>Exact total<input v-model.number="number" type="number" min="0" :step="tracker.kind==='steps'||tracker.kind==='count'?1:'any'" :disabled="busy" @input="dirty=true"/></label><button v-if="!isSleep" :disabled="busy" @click="number=0;dirty=true">0 {{tracker.unit}}</button><button :disabled="busy||dirty||!dayLogs(activeDay).length" @click="emit('log',activeDay)">Note / photo</button><template v-if="dirty"><button :disabled="busy" @click="cancel">Cancel</button><button class="keep-selection" :disabled="busy" @click="save">{{busy?'Saving…':'Save selection'}}</button></template><span v-if="status&&!dirty" role="status" class="grid-status">{{status}}</span></div>
+  <div v-if="activeDay&&!compact&&(dirty||dayLogs(activeDay).length)" class="grid-edit-bar" role="group" :aria-label="'Edit '+activeDay" @keydown.esc="close"><strong>{{new Date(activeDay+'T12:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric'})}}</strong><span v-if="isSleep">{{(shownRanges.reduce((s,r)=>s+r.end-r.start,0)/60).toFixed(1)}} hours selected</span><label v-else>Exact total<input v-model.number="number" type="number" min="0" :step="tracker.kind==='steps'||tracker.kind==='count'?1:'any'" :disabled="busy" @input="dirty=true" @keydown.enter.prevent="save"/></label><button v-if="!isSleep" :disabled="busy" @click="number=0;dirty=true">0 {{tracker.unit}}</button><button :disabled="busy||dirty||!dayLogs(activeDay).length" @click="emit('log',activeDay)">Note / photo</button><template v-if="dirty"><button :disabled="busy" @click="cancel">Cancel</button><button class="keep-selection" :disabled="busy" @click="save">{{busy?'Saving…':'Save selection'}}</button></template><span v-if="status&&!dirty" role="status" class="grid-status">{{status}}</span><button type="button" class="close-day" aria-label="Close" :title="dirty?'Close without saving':'Close'" :disabled="busy" @click="close"></button></div>
   <p v-if="error" role="alert" class="grid-error">{{error}} <button v-if="dirty&&!busy" @click="save">Retry save</button></p>
   <div v-if="mobile" ref="viewport" class="mobile-tracker">
    <section ref="calendar" class="mobile-month" aria-label="Choose a tracker day">
@@ -164,6 +168,10 @@ watch(()=>props.month,()=>{if(!dirty.value){if(props.selectedDate.startsWith(pro
 .grid-edit-bar .keep-selection{border:0;background:#f2c94c;color:#2b2210;box-shadow:0 3px 0 #b08a1d}
 .grid-edit-bar .keep-selection:hover{background:#f6d66a}
 .grid-edit-bar .grid-status{color:#fff}
+.grid-edit-bar .grid-status+.close-day{margin-left:0}
+.grid-edit-bar>.close-day{position:relative;margin-left:auto;width:44px;padding:0;border-radius:999px;flex:none}
+.grid-edit-bar>.close-day::before,.grid-edit-bar>.close-day::after{content:"";position:absolute;inset:50% auto auto 50%;width:16px;height:2px;border-radius:2px;background:currentColor;translate:-50% -50%;rotate:45deg}
+.grid-edit-bar>.close-day::after{rotate:-45deg}
 .grid-error button{border-color:#c7b99c;background:#f5eddd;color:#514b40}
 .plot-scale,.plot-axis{font:600 12px Inter,sans-serif;letter-spacing:.02em;color:#5f5444}
 .plot-axis-track>span{font:600 13px 'Big Shoulders Display','Arial Narrow',sans-serif;color:#4a4236}

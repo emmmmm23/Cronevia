@@ -18,6 +18,9 @@ for(const width of [390,1440])test(`walk totals are selected directly and surviv
  await cell(page,1).press('Space');await save(page);expect(f.logs).toHaveLength(1);expect(f.logs[0].values.value).toBe(1000)
  await page.locator('.grid-edit-bar').getByRole('button',{name:'0 steps',exact:true}).click();await save(page);expect(f.logs[0].values.value).toBe(0);await expect(page.locator('.number-row.zero,.mobile-calendar button.zero')).toHaveCount(1);await noOverflow(page)
  await mkdir('test-results/trackers',{recursive:true});await page.screenshot({path:`test-results/trackers/steps-edit-${width}.png`,fullPage:true})
+ const bar=page.locator('.grid-edit-bar');await bar.getByLabel('Exact total').fill('1000');await bar.getByLabel('Exact total').press('Enter');await expect(page.locator('.grid-status')).toContainText('Selection saved');expect(f.logs[0].values.value).toBe(1000)
+ await bar.getByRole('button',{name:'Close',exact:true}).click();await expect(bar).toHaveCount(0);expect(f.logs[0].values.value).toBe(1000)
+ await cell(page,4).click();await expect(bar).toBeVisible();await bar.getByRole('button',{name:'Close',exact:true}).click();await expect(bar).toHaveCount(0);expect(f.logs[0].values.value).toBe(1000);await expect(cell(page,1)).toHaveAttribute('aria-pressed','true')
 })
 for(const width of [390,1440])test(`sleep uses AM/PM boxes, overnight intervals and a notes/photo-only modal at ${width}px`,async({page})=>{
  const f=await setup(page);await page.setViewportSize({width,height:1000});await open(page,sleep)
