@@ -74,6 +74,7 @@ test('2FA enrollment stays pending until verified, gates new sessions and verifi
  const f=await securityFixture(page)
  await page.goto('/settings')
  const card=page.getByRole('region',{name:'Two-factor authentication'})
+ await card.getByLabel('Confirm your account password').fill('fixture-current-password')
  await card.getByRole('button',{name:'Set up two-factor authentication',exact:true}).click()
  await expect(card.locator('.authenticator-qr')).toBeVisible()
  await expect(card.locator('.factor-status')).toHaveText('Off')
@@ -114,6 +115,10 @@ test('cancelled setup is cleaned up and current password is verified without rep
  await page.goto('/settings')
  await page.getByRole('button',{name:'Discard unfinished setup'}).click()
  expect(f.factors).toHaveLength(0)
+ await page.getByLabel('Confirm your account password').fill('wrong-password')
+ await page.getByRole('button',{name:'Set up two-factor authentication',exact:true}).click()
+ await expect(page.getByRole('region',{name:'Two-factor authentication'}).getByRole('alert')).toContainText('account password');expect(f.calls.enroll).toBe(0)
+ await page.getByLabel('Confirm your account password').fill('fixture-current-password')
  await page.getByRole('button',{name:'Set up two-factor authentication',exact:true}).click()
  await page.getByRole('button',{name:'Cancel setup'}).click()
  expect(f.factors).toHaveLength(0)
@@ -241,7 +246,7 @@ test('legacy recovery sessions are discarded without opening the journal',async(
  expect(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).not.toContain(recovery.access_token)
 })
 
-test('reset requests use the dedicated callback and show the same email confirmation without signing in',async({page})=>{
+test('reset requests use the dedicated callback and show the same email confirmation without signing in',async({page,baseURL})=>{
  await securityFixture(page,false,false)
  let callback='',email=''
  await page.route('**/auth/v1/recover**',route=>{callback=new URL(route.request().url()).searchParams.get('redirect_to')||'';email=route.request().postDataJSON().email;return route.fulfill({status:200,contentType:'application/json',body:'{}'})})
@@ -249,7 +254,7 @@ test('reset requests use the dedicated callback and show the same email confirma
  await page.getByLabel('Email Address',{exact:true}).fill('recovery-test@example.test')
  await page.getByRole('button',{name:'Send Reset Link',exact:true}).click()
  await expect(page.getByText('If an account exists with that email', {exact:false})).toBeVisible()
- expect(callback).toBe('http://127.0.0.1:5177/reset-password');expect(email).toBe('recovery-test@example.test')
+ expect(callback).toBe(new URL('/reset-password',baseURL).href);expect(email).toBe('recovery-test@example.test')
  await page.getByRole('link',{name:'Return to Login'}).click();await expect(page).toHaveURL(/\/login$/)
 })
 test('MFA lookup failures fail closed and return paths cannot redirect to another origin',async({page})=>{
@@ -257,7 +262,7 @@ test('MFA lookup failures fail closed and return paths cannot redirect to anothe
  await page.goto('/verify-2fa?redirect=//untrusted.example')
  await page.getByLabel('Authenticator code',{exact:true}).fill('123456')
  await page.getByRole('button',{name:'Verify and continue'}).click()
- await expect(page).toHaveURL(/127\.0\.0\.1:5177\/home$/)
+ await expect(page).toHaveURL('/home')
  await page.route('**/auth/v1/user',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({message:'private infrastructure diagnostic'})}))
  await page.goto('/settings')
  await expect(page).toHaveURL(/\/login\?redirect=/)
@@ -278,7 +283,7 @@ test('an expired drafting session can finish 2FA without losing the draft',async
  await page.goto('/verify-2fa')
  await page.getByLabel('Authenticator code',{exact:true}).fill('123456')
  await page.getByRole('button',{name:'Verify and continue'}).click()
- await expect(page).toHaveURL(/127\.0\.0\.1:5177\/home$/)
+ await expect(page).toHaveURL('/home')
  await page.evaluate(()=>{history.pushState({},'', '/trips/new');window.dispatchEvent(new PopStateEvent('popstate'))})
  await page.getByLabel('Trip name',{exact:true}).fill('Keep my private draft')
  const expired=(r:any)=>r.fulfill({status:401,contentType:'application/json',body:JSON.stringify({code:'bad_jwt',message:'JWT expired'})})

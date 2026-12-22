@@ -7,7 +7,8 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function limited(req){
  const key=digest(String(req.headers['x-real-ip']||req.socket?.remoteAddress||'unknown')),now=Date.now()
  if(windows.size>4096)for(const [k,v] of windows)if(v.until<now)windows.delete(k)
- if(windows.size>8192)return true
+ // Evict the oldest visitor rather than refusing everyone when many addresses arrive.
+ if(windows.size>8192)windows.delete(windows.keys().next().value)
  const value=windows.get(key)||{until:now+60000,n:0}
  if(value.until<now){value.until=now+60000;value.n=0}
  value.n++;windows.set(key,value);return value.n>40
@@ -23,8 +24,9 @@ export default async function handler(req,res){
  if(!String(req.headers['content-type']||'').startsWith('application/json'))return finish(415,{error:'JSON required'})
  if(limited(req)){res.setHeader('Retry-After','60');return finish(429,{error:'Please wait a minute before trying again.'})}
  if(Number(req.headers['content-length']||0)>1024)return finish(413,{error:'Request too large'})
- let body=req.body
+ let body
  try{
+  body=req.body // Vercel's getter throws on malformed JSON.
   if(body===undefined){let raw='';for await(const part of req){raw+=part;if(Buffer.byteLength(raw)>1024)return finish(413,{error:'Request too large'})}body=JSON.parse(raw)}
   else if(typeof body==='string')body=JSON.parse(body)
  }catch{return finish(400,{error:'Invalid request'})}

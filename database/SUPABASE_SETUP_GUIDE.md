@@ -316,7 +316,7 @@ Open http://localhost:5173
 2. Fill in the form:
    - Full Name: Test User
    - Email: test@example.com
-   - Password: Test1234!
+   - Password: <choose a test password>
 3. Click **"Create Account"**
 
 **Expected Result**: 

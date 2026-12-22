@@ -5,7 +5,7 @@ import {safeReturnPath,accountError,changeAccountPassword,verifyFactor} from './
 beforeEach(()=>{vi.resetAllMocks();mocks.password.mockResolvedValue(undefined);mocks.list.mockResolvedValue({data:{totp:[]},error:null});mocks.verify.mockResolvedValue({error:null});mocks.update.mockResolvedValue({error:null});mocks.signOut.mockResolvedValue({error:null})})
 describe('account boundaries',()=>{
  it('accepts internal return paths and rejects external, protocol-relative and backslash paths',()=>{
-  for(const path of ['https://untrusted.example','//untrusted.example','/\\untrusted.example','/\n/untrusted.example','/login','/verify-2fa?redirect=/'])expect(safeReturnPath(path)).toBe('/')
+  for(const path of ['https://untrusted.example','//untrusted.example','/..//untrusted.example','/\\untrusted.example','/\n/untrusted.example','/login','/verify-2fa?redirect=/'])expect(safeReturnPath(path)).toBe('/')
   expect(safeReturnPath('/trips?id=1#notes')).toBe('/trips?id=1#notes')
   expect(safeReturnPath('/reset-password#access_token=private&refresh_token=private')).toBe('/reset-password')
   expect(safeReturnPath('/reset-password?code=private&month=2026-10')).toBe('/reset-password?month=2026-10')

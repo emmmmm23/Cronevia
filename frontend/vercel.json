@@ -45,11 +45,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com https://tile.googleapis.com https://maps.googleapis.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; worker-src 'self' blob:; frame-src 'none'; media-src 'self' blob: https:; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
-        },
-        {
-          "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://api.mapbox.com https://tile.googleapis.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com https://tile.googleapis.com https://maps.googleapis.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; worker-src 'self' blob:; frame-src 'none'; media-src 'self' blob: https://*.supabase.co; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://lrgxrfyzakehsnifypmd.supabase.co https://api.mapbox.com https://tile.googleapis.com https://tile.openstreetmap.org; connect-src 'self' blob: data: https://lrgxrfyzakehsnifypmd.supabase.co wss://lrgxrfyzakehsnifypmd.supabase.co https://api.mapbox.com https://tile.googleapis.com https://tile.openstreetmap.org; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; media-src 'self' blob: https://lrgxrfyzakehsnifypmd.supabase.co; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "Cache-Control",

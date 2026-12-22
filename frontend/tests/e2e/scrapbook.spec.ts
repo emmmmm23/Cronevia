@@ -9,7 +9,7 @@ const env = loadEnv('development',process.cwd(),'VITE_')
 const host = new URL(env.VITE_SUPABASE_URL).hostname
 const owner = '11111111-1111-4111-8111-111111111111', recordId = '22222222-2222-4222-8222-222222222222'
 const photoId = '33333333-3333-4333-8333-333333333333'
-const user = {id:owner,email:'scrapbook@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-14T00:00:00Z'}
+const user = {id:owner,email:'scrapbook@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},email_confirmed_at:'2026-10-14T00:00:00Z',created_at:'2026-10-14T00:00:00Z'}
 const empty = () => ({version:1,pages:[{id:'page-left',elements:[]},{id:'page-right',elements:[]}]})
 
 export async function fixture(page: Page, resource: 'journal'|'memories') {

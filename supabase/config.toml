@@ -71,6 +71,9 @@ site_url = "http://localhost:5173"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = [
   "https://localhost:5173",
+  "http://localhost:5173/home",
+  "http://127.0.0.1:5173/home",
+  "https://cronevia.vercel.app/home",
   "http://localhost:5173/reset-password",
   "http://127.0.0.1:5173/reset-password",
   "https://cronevia.vercel.app/reset-password",
@@ -98,7 +101,12 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+enable_confirmations = true
+otp_length = 6
+
+[auth.email.template.confirmation]
+subject = "Your Cronevia verification code"
+content_path = "./supabase/templates/confirmation.html"
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.

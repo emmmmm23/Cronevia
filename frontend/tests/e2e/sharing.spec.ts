@@ -9,14 +9,22 @@ const empty=()=>({version:1,pages:[{id:'page-left',elements:[]},{id:'page-right'
 async function fixture(page:Page,initialRole:'owner'|'viewer'|'editor'='viewer',signedIn=true){
  let role:'owner'|'viewer'|'editor'|null=initialRole,accepts=0,exchanges=0,conflict=false,contextStatus='pending'
  let entry:any={id:entryId,journal_id:journal,user_id:actor,version:1,title:'A shared afternoon',content:'A page we keep together.',entry_date:'2026-10-29',visibility:'friends',scrapbook_layout:empty(),tags:[],created_at:'2026-10-29T00:00:00Z',updated_at:'2026-10-29T00:00:00Z'}
- const user={id:actor,email:'journal-reader@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:'2026-10-29T00:00:00Z',factors:[]}
+ const user={id:actor,email:'journal-reader@example.test',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{},email_confirmed_at:'2026-10-29T00:00:00Z',created_at:'2026-10-29T00:00:00Z',factors:[]}
  const session={access_token:`${Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')}.${Buffer.from(JSON.stringify({sub:actor,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aud:'authenticated',aal:'aal1'})).toString('base64url')}.fixture`,refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user}
  if(signedIn)await mockSignIn(page,session)
  await page.route(`https://${host}/**`,async route=>{
   const request=route.request(),url=new URL(request.url()),name=url.pathname.split('/').pop(),body=request.method()==='POST'?request.postDataJSON():{}
   const json=(data:unknown,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data),headers:{'content-range':Array.isArray(data)?`0-${Math.max(0,data.length-1)}/${data.length}`:'0-0/1'}})
   if(url.pathname.endsWith('/auth/v1/token'))return json(session)
-  if(url.pathname.endsWith('/auth/v1/signup'))return json(session)
+  if(url.pathname.endsWith('/auth/v1/settings'))return json({mailer_autoconfirm:false})
+  if(url.pathname.endsWith('/auth/v1/signup')){
+   user.email=body.email
+   return json({...user,email_confirmed_at:null})
+  }
+  if(url.pathname.endsWith('/auth/v1/verify')){
+   if(body.type!=='signup'||body.email!==user.email||body.token!=='038291')return json({error_code:'otp_expired',msg:'Invalid code'},403)
+   return json(session)
+  }
   if(url.pathname.endsWith('/auth/v1/user'))return json(user)
   if(name==='profiles')return json({user_id:actor,id:actor,full_name:'Journal reader',role:'user',account_status:'active'})
   if(name==='list_my_journals')return json([{id:myJournal,title:'My journal',owner_id:actor,role:'owner',shared:false,share_future:false},...(role?[{id:journal,title:'Together, in pages',owner_id:actor,role,shared:true,share_future:false}]:[])])
@@ -114,6 +122,10 @@ test('registration returns to the exact invitation and still asks for acceptance
  const f=await fixture(page,'viewer',false);await page.goto(invitationUrl+'#invite='+token)
  await page.getByRole('link',{name:'Create an account'}).click()
  await page.getByLabel('Full Name',{exact:true}).fill('A new writer');await page.getByLabel('Email Address',{exact:true}).fill('new-writer@example.test');await page.getByLabel('Password',{exact:true}).fill('example-password-123');await page.getByLabel('Confirm Password',{exact:true}).fill('example-password-123')
- await page.getByRole('button',{name:'Create Account',exact:true}).click();await expect(page).toHaveURL(invitationUrl)
+ await page.getByRole('button',{name:'Create Account',exact:true}).click()
+ await page.getByLabel('Verification code',{exact:true}).fill('038291')
+ expect(f.accepts).toBe(0)
+ await page.getByRole('button',{name:'Verify email',exact:true}).click()
+ await expect(page).toHaveURL(invitationUrl)
  await expect(page.getByRole('button',{name:'Accept invitation'})).toBeVisible();expect(f.accepts).toBe(0)
 })

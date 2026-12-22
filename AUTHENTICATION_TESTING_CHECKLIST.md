@@ -30,8 +30,8 @@ Before running tests, ensure:
 3. Fill in form:
    - Full Name: `Test User`
    - Email: `test1@example.com`
-   - Password: `Test1234!`
-   - Confirm Password: `Test1234!`
+   - Password: `<choose a test password>`
+   - Confirm Password: `<choose a test password>`
 4. Click "Create Account"
 
 **Expected Results:**
@@ -75,7 +75,7 @@ WHERE u.email = 'test1@example.com';
 
 **Steps:**
 1. Go to `/register`
-2. Password: `Test1234!`
+2. Password: `<choose a test password>`
 3. Confirm: `Different123!`
 4. Click "Create Account"
 
@@ -114,7 +114,7 @@ SELECT role FROM profiles WHERE user_id IN (
 1. Navigate to `/login`
 2. Enter credentials:
    - Email: `test1@example.com`
-   - Password: `Test1234!`
+   - Password: `<choose a test password>`
 3. Click "Sign In"
 
 **Expected Results:**

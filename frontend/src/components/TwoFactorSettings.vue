@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { supabase } from '@/lib/supabase'
+import { supabase, verifyCurrentPassword } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { accountError, verifiedFactors, verifyFactor } from '@/services/account-security'
 const auth=useAuthStore()
@@ -8,6 +8,7 @@ const emit=defineEmits<{changed:[]}>()
 const factors=ref<Awaited<ReturnType<typeof verifiedFactors>>>([])
 const unfinished=ref<{id:string;name:string}[]>([])
 const pending=ref<{id:string;qr:string;secret:string}|null>(null),code=ref(''),name=ref('My authenticator')
+const password=ref('')
 const removing=ref(''),busy=ref(false),error=ref(''),message=ref(''),ready=ref(false)
 let alive=true
 async function load(){
@@ -30,6 +31,12 @@ onMounted(load)
 async function enroll(){
   if(busy.value||!ready.value)return
   busy.value=true;error.value='';message.value='';code.value='';removing.value=''
+  // Without this, anyone at an unlocked browser could add their own authenticator and lock the owner out.
+  if(!factors.value.length){
+    try{await verifyCurrentPassword(password.value)}
+    catch{error.value='Enter your account password to set up two-factor authentication.';busy.value=false;return}
+    finally{password.value=''}
+  }
   try{
     const {data,error:failure}=await supabase.auth.mfa.enroll({factorType:'totp',friendlyName:name.value.trim()||'My authenticator',issuer:'Cronevia'})
     if(failure)throw failure
@@ -88,10 +95,10 @@ onUnmounted(()=>{
    <form @submit.prevent="confirm"><label>Authenticator code<input v-model="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required :disabled="busy" placeholder="6-digit code" /></label><div class="factor-actions"><button :disabled="busy" class="factor-primary">{{busy?'Verifying…':'Verify and enable 2FA'}}</button><button type="button" :disabled="busy" @click="cancel">Cancel setup</button></div></form>
   </template>
   <form v-else-if="removing" @submit.prevent="remove"><p>{{factors.length===1?'Removing your last authenticator turns off two-factor authentication.':'You are removing this authenticator.'}} Verify with its current code to continue.</p><label>Code from the authenticator being removed<input v-model="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required :disabled="busy" /></label><div class="factor-actions"><button :disabled="busy">Verify and remove</button><button type="button" :disabled="busy" @click="removing='';code=''">Keep authenticator</button></div></form>
-  <template v-else-if="ready"><label>Authenticator name<input v-model="name" maxlength="64" :disabled="busy" /></label><button type="button" class="factor-primary" :disabled="busy||factors.length>=5" @click="enroll">{{busy?'Starting setup…':factors.length?'Add a backup authenticator':'Set up two-factor authentication'}}</button></template>
+  <form v-else-if="ready" class="factor-setup" @submit.prevent="enroll"><label>Authenticator name<input v-model="name" maxlength="64" :disabled="busy" /></label><label v-if="!factors.length">Confirm your account password<input v-model="password" type="password" autocomplete="current-password" required :disabled="busy" /></label><button class="factor-primary" :disabled="busy||factors.length>=5">{{busy?'Starting setup…':factors.length?'Add a backup authenticator':'Set up two-factor authentication'}}</button></form>
   <p class="factor-help">Use an app such as Google Authenticator, Microsoft Authenticator, or 1Password. Add a backup authenticator before replacing your phone. Each authenticator must be verified before it protects the account. Never share a setup key or code.</p>
  </section>
 </template>
 <style scoped>
-.two-factor{display:grid;gap:16px;padding-top:24px;margin-top:8px;border-top:1px solid #e6dccd;color:#392d28;font-size:13px;line-height:1.65}.security-heading{display:flex;align-items:center;gap:12px}.security-heading>span{font-size:28px;color:#74283c}.security-heading h3{font:22px Georgia,serif;color:#74283c;margin:0}.security-heading p{margin:3px 0;color:#827568;font-size:12px}.factor-status{margin-left:auto;color:#476044;font-size:12px}.two-factor label{display:grid;gap:7px;font-weight:600}.two-factor input{min-height:46px;width:100%;padding:10px 12px;border:1px solid #dcd0bf;background:#fffefa;border-radius:3px;color:#392d28;font:16px 'Inter',sans-serif}.two-factor button{min-height:44px;padding:9px 14px;border:1px solid #cdbd9f;border-radius:3px;background:#f8f4ec;color:#74283c;cursor:pointer;justify-self:start;font-size:12px}.two-factor button:disabled{opacity:.5;cursor:wait}.two-factor .factor-primary{background:#74283c;color:#fffaf2;border-color:#74283c}.factor-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}.authenticator-qr{width:200px;height:200px;padding:10px;background:white;border:1px solid #dcd0bf;image-rendering:pixelated}.setup-key{display:block;overflow-wrap:anywhere;padding:12px;background:#f8f4ec;color:#392d28;user-select:all}.factor-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}.factor-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px solid #e6dccd}.factor-help{color:#827568;font-size:11px;margin:0}.security-error,.security-success{padding:12px;background:#f9e7e3;color:#842e25;border-radius:3px}.security-success{background:#e8eee2;color:#476044}summary{cursor:pointer;min-height:30px}button:focus-visible,input:focus-visible{outline:2px solid #74283c;outline-offset:3px}
+.two-factor{display:grid;gap:16px;padding-top:24px;margin-top:8px;border-top:1px solid #e6dccd;color:#392d28;font-size:13px;line-height:1.65}.security-heading{display:flex;align-items:center;gap:12px}.security-heading>span{font-size:28px;color:#74283c}.security-heading h3{font:22px Georgia,serif;color:#74283c;margin:0}.security-heading p{margin:3px 0;color:#827568;font-size:12px}.factor-status{margin-left:auto;color:#476044;font-size:12px}.two-factor label{display:grid;gap:7px;font-weight:600}.two-factor input{min-height:46px;width:100%;padding:10px 12px;border:1px solid #dcd0bf;background:#fffefa;border-radius:3px;color:#392d28;font:16px 'Inter',sans-serif}.two-factor button{min-height:44px;padding:9px 14px;border:1px solid #cdbd9f;border-radius:3px;background:#f8f4ec;color:#74283c;cursor:pointer;justify-self:start;font-size:12px}.two-factor button:disabled{opacity:.5;cursor:wait}.two-factor .factor-primary{background:#74283c;color:#fffaf2;border-color:#74283c}.factor-setup{display:grid;gap:16px}.factor-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}.authenticator-qr{width:200px;height:200px;padding:10px;background:white;border:1px solid #dcd0bf;image-rendering:pixelated}.setup-key{display:block;overflow-wrap:anywhere;padding:12px;background:#f8f4ec;color:#392d28;user-select:all}.factor-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}.factor-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:12px;border:1px solid #e6dccd}.factor-help{color:#827568;font-size:11px;margin:0}.security-error,.security-success{padding:12px;background:#f9e7e3;color:#842e25;border-radius:3px}.security-success{background:#e8eee2;color:#476044}summary{cursor:pointer;min-height:30px}button:focus-visible,input:focus-visible{outline:2px solid #74283c;outline-offset:3px}
 </style>
