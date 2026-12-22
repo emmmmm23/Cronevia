@@ -118,7 +118,7 @@ WHERE p.role = 'super_admin';
 
 ### Test Registration:
 1. Visit: http://localhost:5173/register
-2. Register: `test@example.com` / `Test1234!`
+2. Register: `test@example.com` / `<choose a test password>`
 3. Should auto-login ✅
 
 ### Test Login:

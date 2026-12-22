@@ -1,8 +1,7 @@
-import {safeReturnPath} from '@/services/account-security'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { supabase, clearBrowserSession } from '@/lib/supabase'
-import { accountError } from '@/services/account-security'
+import { accountError, safeReturnPath } from '@/services/account-security'
 import { loadAccountTheme, clearAccountTheme } from '@/services/theme'
 import { clearAvatarUrls } from '@/services/avatars'
 import {hasRecoveryCallback,isRecoveryAccessToken} from '@/services/recovery-boot'
@@ -12,14 +11,33 @@ import { useJournalStore } from './journal'
 import { useTripsStore } from './trips'
 import { useMemoriesStore } from './memories'
 import { useDashboardStore } from './dashboard'
+import { discoverySelection, discoveryHandoff } from '@/composables/discoverySession'
 import type { User } from '@/types'
 import type { Database } from '@/types/database.types'
 type Profile = Database['public']['Tables']['profiles']['Row']
+type AuthResult = { success: boolean; error?: string; notice?: 'email_confirmed' | 'password_reset' }
+
+function signupRedirect(returnPath: string) {
+  return window.location.origin + safeReturnPath(returnPath, '/home')
+}
+
+async function signupRequiresConfirmation() {
+  const url = import.meta.env.VITE_SUPABASE_URL.replace(/\/$/, '')
+  const response = await fetch(url + '/auth/v1/settings', {
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
+  return response.ok && (await response.json())?.mailer_autoconfirm === false
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const supabaseUser = ref<SupabaseUser | null>(null), profile = ref<Profile | null>(null)
   const initialized = ref(false), loading = ref(false), securityChecked = ref(false), mfaRequired = ref(false)
   const recoverySession = ref(false)
   const inlineReauth=ref(false)
+  let registering = false
   // Only send logout notices. Never send sessions, even to another same-origin tab.
   let signOutChannel: BroadcastChannel | undefined
   function watchSignOut(id?: string) {
@@ -66,6 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearAvatarUrls()
     useJournalStore().clearEntries(); useTripsStore().clearTrips()
     useMemoriesStore().clearMemories(); useDashboardStore().resetDashboardData()
+    discoverySelection.value=discoveryHandoff.value=null
   }
   async function fetchProfile() {
     if (!supabaseUser.value || !securityChecked.value || mfaRequired.value) { profile.value = null; return }
@@ -88,7 +107,11 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const result = await supabase.auth.getUser()
       if (current !== generation) return
-      if (result.error || !result.data.user) { supabaseUser.value=null; profile.value=null; clearFeatureState(); return }
+      if (result.error || !result.data.user?.email_confirmed_at || registering) {
+        supabaseUser.value=null; profile.value=null; securityChecked.value=false; mfaRequired.value=false
+        clearFeatureState()
+        return
+      }
       if (supabaseUser.value?.id !== result.data.user.id) { profile.value=null; clearFeatureState() }
       supabaseUser.value=result.data.user
       const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
@@ -114,6 +137,8 @@ export const useAuthStore = defineStore('auth', () => {
           return
         }
         if(recoverySession.value)return
+        // signUp can emit SIGNED_IN before returning when email confirmation is disabled.
+        if (session && (registering || !session.user.email_confirmed_at)) return
         const changed=supabaseUser.value?.id!==session?.user.id
         if (changed || (session && !signOutChannel)) watchSignOut(session?.user.id)
         supabaseUser.value=session?.user||null
@@ -127,7 +152,7 @@ export const useAuthStore = defineStore('auth', () => {
         enterRecovery();clearBrowserSession();await openPasswordRecovery(data.session)
       }
       else if(recoverySession.value)await openPasswordRecovery()
-      else if(!error && data.session?.user&&!recoverySession.value){supabaseUser.value=data.session.user;await refreshSecurity()}
+      else if(!error && data.session?.user.email_confirmed_at&&!recoverySession.value){supabaseUser.value=data.session.user;await refreshSecurity()}
     }catch{securityChecked.value=false;profile.value=null}
     finally{initialized.value=true;loading.value=false}
   }
@@ -140,29 +165,96 @@ export const useAuthStore = defineStore('auth', () => {
     generation++;recoverySession.value=false;supabaseUser.value=null;profile.value=null;securityChecked.value=false;mfaRequired.value=false
     clearFeatureState();clearAccountTheme()
   }
-  async function register(fullName:string,email:string,password:string,returnPath='/home') {
+  async function register(fullName:string,email:string,password:string,returnPath='/home'): Promise<AuthResult> {
+    if (loading.value || recoverySession.value || supabaseUser.value) return {success:false,error:'Finish your current session before signing up.'}
+    registering = true
     loading.value=true
     try {
-      const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName},emailRedirectTo:new URL(safeReturnPath(returnPath,'/home'),window.location.origin).href}})
-      if(error)return {success:false,error:accountError(error,'Your account could not be created. Please check your details and try again.')}
-      if(data.session){supabaseUser.value=data.user;await refreshSecurity()}
+      if (!(await signupRequiresConfirmation())) {
+        return {success:false,error:'Email verification is unavailable. Please contact support.'}
+      }
+      const {data,error}=await supabase.auth.signUp({
+        email:email.trim(),password,
+        options:{data:{full_name:fullName.trim()},emailRedirectTo:signupRedirect(returnPath)}
+      })
+      if (data.session) {
+        await discardSignupSession()
+        return {success:false,error:'Email verification is unavailable. Please contact support.'}
+      }
+      if(error || !data.user)return {success:false,error:accountError(error,'Your account could not be created. Please check your details and try again.')}
       return {success:true}
     }catch{return {success:false,error:'Your account could not be created. Please try again.'}}
+    finally{registering=false;loading.value=false}
+  }
+  async function discardSignupSession() {
+    // The SDK keeps sessions in memory. Reload if it cannot discard this one.
+    try {
+      const {error} = await supabase.auth.signOut({scope:'local'})
+      if (!error) return
+    } catch { /* Reload below. */ }
+    clearBrowserSession()
+    window.location.replace('/login')
+  }
+  async function resendSignup(email:string,returnPath='/home'): Promise<AuthResult> {
+    if (loading.value || recoverySession.value || supabaseUser.value) return {success:false,error:'Finish your current session before requesting a code.'}
+    loading.value=true
+    try {
+      const {error} = await supabase.auth.resend({
+        type:'signup',email:email.trim(),options:{emailRedirectTo:signupRedirect(returnPath)}
+      })
+      if (error) return {success:false,error:accountError(error,'We could not send another code. Please try again.')}
+      return {success:true}
+    } catch { return {success:false,error:'We could not send another code. Please try again.'} }
     finally{loading.value=false}
   }
-  async function login(email:string,password:string) {
+  async function finishSignIn(user:SupabaseUser): Promise<AuthResult> {
+    if (!user.email_confirmed_at) {
+      await discardSignupSession()
+      return {success:false,error:'Please confirm your email before signing in.'}
+    }
+    supabaseUser.value=user
+    securityChecked.value=false
+    await refreshSecurity()
+    if(!securityChecked.value || supabaseUser.value?.id !== user.id)return {success:false,error:'Security verification is temporarily unavailable. Please retry signing in.'}
+    if(!mfaRequired.value && (!profile.value || !isAccountActive.value)){
+      await logout();return {success:false,error:'This account is unavailable. Please contact support if this continues.'}
+    }
+    return {success:true}
+  }
+  async function verifySignup(email:string,code:string,password=''): Promise<AuthResult> {
+    if (loading.value || recoverySession.value || supabaseUser.value) return {success:false,error:'Finish your current session before verifying your email.'}
+    const token = code.trim()
+    if (!/^\d{6,10}$/.test(token)) return {success:false,error:'Enter the numeric code from your email.'}
+    loading.value=true
+    try {
+      const {data,error} = await supabase.auth.verifyOtp({email:email.trim(),token,type:'signup'})
+      if (error || !data.session || !data.user) {
+        if (data.session) await discardSignupSession()
+        return {success:false,error:accountError(error,'That code is invalid, expired or already used. Request a new one, or sign in if your email is already confirmed.')}
+      }
+      if (password) {
+        // Supabase keeps the password from the first unconfirmed signup, which may be a stranger's.
+        const saved = await supabase.auth.updateUser({password,current_password:password})
+        if (saved.error && saved.error.code !== 'same_password') {
+          await discardSignupSession()
+          return {success:false,notice:'password_reset'}
+        }
+      }
+      const result = await finishSignIn(data.user)
+      if (result.success) return result
+      await discardSignupSession()
+      return {...result,notice:'email_confirmed'}
+    } catch { return {success:false,error:'Email verification is temporarily unavailable. Please try again.'} }
+    finally{loading.value=false}
+  }
+  async function login(email:string,password:string): Promise<AuthResult & {needsConfirmation?:boolean}> {
     if(recoverySession.value)return {success:false,error:'Finish or cancel password recovery before signing in.'}
     loading.value=true
     try {
-      const {data,error}=await supabase.auth.signInWithPassword({email,password})
+      const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password})
+      if(error?.code==='email_not_confirmed')return {success:false,needsConfirmation:true,error:'Please confirm your email before signing in.'}
       if(error||!data.user)return {success:false,error:accountError(error,'Unable to sign in with those details. Check your email and password.')}
-      supabaseUser.value=data.user
-      await refreshSecurity()
-      if(!securityChecked.value)return {success:false,error:'Security verification is temporarily unavailable. Please retry signing in.'}
-      if(!mfaRequired.value && (!profile.value || !isAccountActive.value)){
-        await logout();return {success:false,error:'This account is unavailable. Please contact support if this continues.'}
-      }
-      return {success:true}
+      return await finishSignIn(data.user)
     }catch{return {success:false,error:'Sign-in is temporarily unavailable. Please try again.'}}
     finally{loading.value=false}
   }
@@ -215,5 +307,5 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchCurrentUser(){await refreshSecurity()}
   function acceptAvatarProfile(saved:Profile){if(saved.user_id===supabaseUser.value?.id&&securityChecked.value&&!mfaRequired.value)profile.value=saved}
   return {user,supabaseUser,profile,initialized,loading,isAuthenticated,isSuperAdmin,isAccountActive,securityChecked,mfaRequired,recoverySession,inlineReauth,
-    initialize,register,login,logout,updateProfile,changePassword,requestPasswordReset,cancelRecovery,fetchCurrentUser,fetchProfile,refreshSecurity,acceptAvatarProfile}
+    initialize,register,verifySignup,resendSignup,login,logout,updateProfile,changePassword,requestPasswordReset,cancelRecovery,fetchCurrentUser,fetchProfile,refreshSecurity,acceptAvatarProfile}
 })

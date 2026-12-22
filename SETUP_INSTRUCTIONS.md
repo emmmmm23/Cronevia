@@ -81,14 +81,14 @@ Open: http://localhost:5173
 2. Register with:
    - Name: `Admin User`
    - Email: `admin@cronevia.local`
-   - Password: `Admin123!`
+   - Password: `<choose a unique password>`
 3. Note: You'll be registered as a regular user first
 
 #### Option B: Create in Supabase Dashboard
 1. Go to **Authentication** → **Users**
 2. Click **Add user** → **Create new user**
 3. Email: `admin@cronevia.local`
-4. Password: `Admin123!`
+4. Password: `<choose a unique password>`
 5. Toggle **Auto Confirm Email**: ✅ ON
 6. Click **Create user**
 
@@ -116,13 +116,13 @@ Should show your admin email.
 
 ### Test 1: Registration
 1. Go to http://localhost:5173/register
-2. Register: `test@example.com` / `Test1234!`
+2. Register: `test@example.com` / `<choose a test password>`
 3. Should auto-login and redirect to home ✅
 
 ### Test 2: Login
 1. Logout (if logged in)
 2. Go to http://localhost:5173/login
-3. Login with `test@example.com` / `Test1234!`
+3. Login with `test@example.com` / `<choose a test password>`
 4. Should redirect to home ✅
 
 ### Test 3: Protected Routes

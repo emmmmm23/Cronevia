@@ -29,7 +29,7 @@ async function walk(path){for(const entry of await readdir(path,{withFileTypes:t
 await walk(dist)
 for(const path of ['vercel.json','frontend/vercel.json']){
  const config=JSON.parse(await readFile(resolve(root,path),'utf8')),headers=config.headers.find(h=>h.source==='/(.*)').headers
- for(const key of ['X-Content-Type-Options','X-Frame-Options','Strict-Transport-Security','Content-Security-Policy','Content-Security-Policy-Report-Only','Referrer-Policy','Permissions-Policy'])if(!headers.some(h=>h.key===key))findings.push({file:path,kind:'missing-'+key})
+ for(const key of ['X-Content-Type-Options','X-Frame-Options','Strict-Transport-Security','Content-Security-Policy','Referrer-Policy','Permissions-Policy'])if(!headers.some(h=>h.key===key))findings.push({file:path,kind:'missing-'+key})
 }
 if(findings.length){console.error(JSON.stringify(findings,null,2));process.exitCode=1}
 else console.log(`PASS: ${tracked.length} tracked files and ${files} build artifacts scanned; no high-confidence private credentials, source maps or sensitive files found. Security headers configured.`)

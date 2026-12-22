@@ -66,8 +66,9 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     persistSession: false,
     autoRefreshToken: true,
     
-    // Detect session from URL (for email confirmations, password resets)
-    detectSessionInUrl: true,
+    // A link must never choose which account is signed in: signup uses emailed codes and
+    // recovery-boot handles resets. Only the dev server accepts the e2e fixture marker.
+    detectSessionInUrl: import.meta.env.DEV ? (_url, params) => params.type === 'e2e-fixture' : false,
   },
 })
 

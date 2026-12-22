@@ -1,3 +1,4 @@
+import {testSecurityHardening} from './test-security-hardening-database.mjs'
 import {testSharedJournals} from './test-shared-journals-database.mjs'
 import {testPasswordRecovery} from './test-password-recovery-database.mjs'
 import { PGlite } from '@electric-sql/pglite'
@@ -316,6 +317,7 @@ await testPlannerNotes(db,asUser,alice,bob,admin)
 await testAccountSecurity(db,asUser,alice,bob,admin)
 await testSharedJournals(db,asUser)
 await testPasswordRecovery(db,asUser,alice,admin)
+await testSecurityHardening(db,asUser)
 await db.close()
 console.log('PASS: migrations, profile bootstrap, CRUD, isolation, link ownership, admin authorization, private storage, suspension, ordering, and capsule locks.')
 

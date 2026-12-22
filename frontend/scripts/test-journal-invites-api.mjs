@@ -36,5 +36,10 @@ try{
  let refused=0
  for(let n=0;n<45;n++){const result=await request({cookie,headers:{'x-real-ip':'same-rate-test-ip'}});if(result.statusCode===429)refused++}
  assert.ok(refused>0)
+ const thrown={headers:{},setHeader(){},status(n){this.statusCode=n;return this},json(){return this}}
+ await handler({method:'POST',get body(){throw new SyntaxError('Invalid JSON')},socket:{},headers:{origin:'https://cronevia.vercel.app','content-type':'application/json'}},thrown)
+ assert.equal(thrown.statusCode,400)
+ for(let n=0;n<8200;n++)await request({body:{action:'x'},headers:{'x-real-ip':'flood-'+n}})
+ assert.notEqual((await request({cookie,headers:{'x-real-ip':'new-visitor'}})).statusCode,429)
  console.log('PASS: invitation endpoint exact-origin/CSRF, POST/JSON/size checks, HttpOnly session cookie, token hashing, explicit authenticated acceptance, immutable role contract, quotas and sanitized failures.')
 }finally{globalThis.fetch=original}

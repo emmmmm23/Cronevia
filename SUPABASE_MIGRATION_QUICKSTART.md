@@ -62,7 +62,7 @@ npm install
 2. Click **"Add user"**
 3. Fill in:
    - Email: `admin@cronevia.local`
-   - Password: `Admin123!`
+   - Password: `<choose a unique password>`
    - Auto Confirm: ✅ Yes
 4. In **SQL Editor**, run:
    ```sql
@@ -82,7 +82,7 @@ npm run dev
 
 #### Test 1: Registration
 1. Click **"Register"**
-2. Create account: `test@example.com` / `Test1234!`
+2. Create account: `test@example.com` / `<choose a test password>`
 3. Should auto-login and redirect to home ✅
 
 #### Test 2: Login

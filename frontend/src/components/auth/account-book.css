@@ -1,0 +1,83 @@
+.account-desk {
+ --type:#253b35;--muted:#65645b;--line:#d5cbb8;--page:#fffcf4;--accent:#86344b;
+ display:grid;place-items:center;min-height:100dvh;padding:clamp(20px,4vw,60px);
+ font:15px/1.5 Inter,system-ui,sans-serif;color:var(--type);
+ background-color:#eee3cf;
+ background-image:radial-gradient(#a08a692b .9px,transparent 1px),linear-gradient(120deg,#fffcf285,transparent);
+ background-size:17px 17px,auto
+}
+:root[data-theme=dark] .account-desk{
+ --type:#fff8e8;--muted:#d2c8b6;--line:#625f52;--page:#292c29;--accent:#ffbcc9;
+ background:#1c201e
+}
+.account-book{
+ display:grid;grid-template-columns:46% 54%;width:min(1030px,100%);min-height:640px;
+ border-radius:10px 20px 20px 10px;background:var(--page);
+ box-shadow:0 3px 0 #cbbda5,0 6px 0 #fffcf3,0 9px 0 #947451,0 23px 45px -16px #4124095e
+}
+.book-cover{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+ background:#164c44;color:#fff4d6;padding:46px 24px 40px;border-radius:10px 0 0 10px;
+ background-image:repeating-linear-gradient(90deg,#fff1c909 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,#091c1c0b 0 1px,transparent 1px 4px);
+ box-shadow:inset -12px 0 16px -12px #102a24
+}
+.book-cover:before{content:'';position:absolute;inset:15px;border:1px solid #f2ce897a;border-radius:4px;pointer-events:none}
+.book-title{font:600 44px/1.1 'Crimson Text',Georgia,serif;letter-spacing:-.045em;color:inherit;text-decoration:none}
+.book-title span{color:#f9b462}
+.journal-scene{width:100%;max-height:464px;flex:1;min-height:0}
+.book-cover p{font:italic 21px/1.3 'Crimson Text',Georgia,serif;margin:0;text-align:center}
+.book-leaf{position:relative;display:grid;place-items:center;padding:50px 12%;min-width:0;background:linear-gradient(90deg,#634d3220,transparent 18px)}
+.book-leaf:before{content:'';position:absolute;top:0;right:8%;width:26px;height:42px;background:#a54250;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.account-form{width:100%;max-width:400px;min-width:0}
+.account-form h1{font:600 clamp(34px,3.5vw,46px)/1.08 'Crimson Text',Georgia,serif;letter-spacing:-.04em;margin:0}
+.account-form header p{margin:10px 0 25px;color:var(--muted);overflow-wrap:anywhere}
+.book-step{display:flex;align-items:center;gap:12px;font-size:11px;text-transform:uppercase;letter-spacing:.11em;font-weight:650;color:var(--accent);margin-bottom:12px}
+.book-step span{font-variant-numeric:tabular-nums;border-right:1px solid var(--line);padding-right:12px}
+.account-form form,.account-form fieldset,.auth-field{display:grid;min-width:0;gap:16px;margin:0;padding:0;border:none}
+.account-form form{gap:21px}
+.auth-field{gap:6px}
+.auth-field label{font-weight:600;font-size:14px}
+.auth-field input{
+ width:100%;min-width:0;min-height:48px;border:1px solid color-mix(in srgb,var(--line),var(--type) 18%);
+ background:color-mix(in srgb,var(--page),white 5%);border-radius:8px;
+ color:var(--type);font:400 16px Inter,system-ui,sans-serif;padding:10px 13px
+}
+.auth-field input::placeholder{color:var(--muted);opacity:.8}
+.account-desk :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.book-cover .book-title:focus-visible{outline-color:#ffedac}
+.account-form a,.book-links button{color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.book-forgot{justify-self:end;font-size:14px;margin-top:-6px}
+.book-submit{background:#843048;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;border-radius:8px;font-size:15px;font-weight:650;cursor:pointer}
+.book-submit svg{width:20px}
+.book-submit:hover{background:#71243b}
+.account-form button:disabled{opacity:.65;cursor:default}
+.book-switch{text-align:center;border-top:1px solid var(--line);margin:24px 0 0;padding-top:20px;font-size:14px}
+.book-switch a{margin-left:4px}
+.book-note,#password-help{font-size:13px;color:var(--muted);line-height:1.5}
+.book-note{margin:16px 0;text-align:center}
+#password-help{margin-top:-11px}
+.book-links{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.book-links button{min-height:44px}
+.account-form [role=alert],.account-form [role=status]{font-size:14px;color:var(--accent);border-left:3px solid;padding:6px 12px;margin:0}
+.auth-field #signup-code{font:600 22px/1.6 ui-monospace,monospace;letter-spacing:.22em;text-align:center}
+@media(max-width:960px){.book-leaf{padding:48px 8%}.book-cover{padding-inline:16px}.book-cover p{font-size:18px}}
+@media(max-width:760px){
+ .account-desk{padding:0;place-items:start center;background:var(--page)}
+ .account-book{width:100%;grid-template-columns:100%;border-radius:0;box-shadow:none;min-height:auto}
+ .book-cover{border-radius:0;flex-direction:row;justify-content:center;gap:18px;min-height:110px;padding:0 20px}
+ .book-cover:before{inset:8px}
+ .book-title{font-size:36px}
+ .book-cover p{display:none}
+ .journal-scene{height:98px;max-width:100px;flex:none}
+ .book-leaf{padding:36px clamp(20px,6vw,45px) 28px;background:none}
+ .book-leaf:before{height:28px;width:21px}
+ .account-form header p{font-size:14px;margin-bottom:19px}
+ .account-form fieldset{gap:13px}
+ .book-switch{margin-top:18px;padding-top:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .journal-scene{animation:open-diary .5s ease-out}
+ @keyframes open-diary{from{opacity:0;transform:translateY(8px) rotate(-3deg)}}
+ .book-submit svg{transition:transform .2s}
+ .book-submit:hover svg{transform:translateX(4px)}
+}

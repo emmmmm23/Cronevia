@@ -233,6 +233,7 @@ router.beforeEach(async (to) => {
   if(to.name==='reset-password')return
   const cleanPath=safeReturnPath(to.fullPath,to.path)
   if(cleanPath!==to.fullPath && /(?:access_token|refresh_token|token_hash|provider_token|error_description|[?&]code)=/i.test(to.fullPath)){
+    if(to.meta.requiresAuth&&!auth.isAuthenticated&&/access_token=|error_code=/.test(to.hash))return {name:'login',query:{redirect:safeReturnPath(cleanPath,'/home'),notice:'email_link'},replace:true}
     const clean=router.resolve(cleanPath)
     return {path:clean.path,query:clean.query,hash:clean.hash,replace:true}
   }
