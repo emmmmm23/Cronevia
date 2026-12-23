@@ -1,0 +1,95 @@
+/* The admin office: typed records on ruled ledger paper. */
+.office{--rule:#d7c7b3;display:grid;grid-template-columns:210px minmax(0,1fr);gap:48px;max-width:1280px;margin:auto;padding:42px 32px 80px;color:#3d322b;font:15px/1.55 Inter,system-ui,sans-serif}
+.office-nav{position:sticky;top:24px;align-self:start}
+.office-nav p{margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #c3ab85;font:italic 21px/1.2 'IM Fell English',Georgia,serif;color:#7b0323}
+.office-nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:3px;font:500 17px 'Crimson Text',Georgia,serif;color:#5c4d41;white-space:nowrap}
+.office-nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.office-nav a:hover{background:#c3ab8533}
+.office-nav a.here{background:#74283c;color:#fffaf2;font-weight:600}
+.office h1{margin:0 0 4px;font:400 clamp(34px,4vw,46px)/1.08 'IM Fell English',Georgia,serif;color:#1f2a44;overflow-wrap:anywhere}
+.office h2{margin:0 0 12px;font:400 25px/1.2 'IM Fell English',Georgia,serif;color:#74283c}
+.office p{margin:0}
+.office .page-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:28px}
+.office .subtitle,.office .quiet{font:italic 18px/1.45 'Crimson Text',Georgia,serif;color:#6b5a48}
+.office .quiet{padding:26px 0}
+.office small{font-size:13px;color:#6b5a48}
+.office .record{margin-bottom:28px;padding:24px 28px 28px;background:#fcfaf5;border:1px solid var(--rule)}
+.office .record-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px}
+.office .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:28px;align-items:start}
+.office .columns>.record{margin-bottom:0}.office .columns{margin-bottom:28px}
+
+/* Ledger lines: entry on the left, figure on the right. */
+.office .lines{margin:0}
+.office .lines>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 18px;padding:9px 0;border-top:1px solid var(--rule)}
+.office .lines dt{color:#5c4d41}
+.office .lines dd{margin:0;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.office .lines.figures dd{font:700 24px/1.2 'Courier Prime','Courier New',monospace;color:#1f2a44}
+.office .mono{font-family:'Courier Prime','Courier New',monospace}
+
+/* Rubber stamps for state. Colour never carries the meaning alone. */
+.office .mark{display:inline-block;padding:3px 8px 2px;border:1.5px solid;border-radius:3px;font:700 13px/1.3 'Courier Prime','Courier New',monospace;color:#5c4d41;white-space:nowrap}
+.office .mark::first-letter{text-transform:uppercase}
+.office .mark.good{color:#3f6b52}.office .mark.warn{color:#8a5a12}.office .mark.bad{color:#a8323f}.office .mark.ink{color:#4b4f8f}
+
+.office :is(.act,.act-quiet){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border:1px solid #74283c;border-radius:3px;font:600 16px/1.3 'Crimson Text',Georgia,serif;cursor:pointer}
+.office .act{background:#74283c;color:#fffaf2}
+.office .act:hover:not(:disabled){background:#5a0019}
+.office .act-quiet{background:transparent;color:#74283c}
+.office .act-quiet:hover:not(:disabled){background:#74283c14}
+.office button:disabled{opacity:.55;cursor:default}
+.office .link{display:inline-flex;align-items:center;min-height:44px;font:600 16px 'Crimson Text',Georgia,serif;color:#74283c;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}
+.office :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid #74283c;outline-offset:3px}
+.office .acts{display:flex;flex-wrap:wrap;gap:6px 16px}
+
+.office .fields{display:grid;gap:20px;max-width:620px}
+.office .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:20px}
+.office .fields .act{justify-self:start}
+.office label:not(.switch){display:grid;gap:6px;font-weight:600;font-size:14px;color:#5c4d41}
+.office :is(input:not([type=checkbox]),select,textarea){width:100%;min-height:44px;padding:9px 12px;border:1px solid #a08b6b;border-radius:3px;background:#fffefa;color:#392d28;font:16px Inter,system-ui,sans-serif}
+.office :is(input,select,textarea)::placeholder{color:#74675a;opacity:1}
+.office input:disabled{opacity:.7}
+.office .switch{display:flex;gap:14px;align-items:flex-start;min-height:44px;padding:14px 0;border-top:1px solid var(--rule);cursor:pointer}
+.office .switch input{width:22px;height:22px;margin-top:1px;flex:none;accent-color:#74283c}
+.office .switch span{display:grid;gap:2px}
+.office .filters{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-bottom:22px}
+.office .filters label{flex:1 1 160px}.office .filters .wide{flex-basis:300px}
+
+.office .scroll{overflow-x:auto}
+.office table{width:100%;border-collapse:collapse;text-align:left}
+.office th{padding:0 16px 8px 0;border-bottom:2px solid #c75050aa;font:700 14px 'Courier Prime','Courier New',monospace;color:#5c4d41;white-space:nowrap}
+.office td{padding:12px 16px 12px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+.office .person{display:flex;align-items:center;gap:12px;min-width:170px}
+.office .person strong{display:block}
+.office .pages{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:20px}
+.office .entries{list-style:none;margin:0;padding:0}
+.office .entries>li{padding:14px 0;border-top:1px solid var(--rule)}
+.office .entries .record-head strong{font:600 18px/1.35 'Crimson Text',Georgia,serif}
+.office .entries time{font:14px 'Courier Prime','Courier New',monospace;color:#6b5a48}
+.office .entries summary{display:inline-flex;align-items:center;min-height:44px;color:#74283c;cursor:pointer}
+.office .entries pre{margin:0;padding:14px;overflow-x:auto;background:#f5ebdd;font:14px/1.5 'Courier Prime','Courier New',monospace}
+.office .entries .mono{overflow-wrap:anywhere;font-size:14px;color:#6b5a48}
+.office .problem{padding:16px 18px;border:1px solid #a8323f;background:#f9e7e3;color:#842e25}
+.office .problem :is(button,a){margin-top:12px}
+.office .toast{position:fixed;z-index:80;right:24px;bottom:24px;max-width:min(380px,calc(100vw - 32px));padding:14px 18px;border:1px solid #3d5539;background:#e8eee2;color:#3d5539;font:600 17px/1.4 'Crimson Text',Georgia,serif;box-shadow:0 10px 24px -10px #2b1f1799}
+.office .toast.bad{border-color:#842e25;background:#f9e7e3;color:#842e25}
+@media(max-width:860px){
+ .office{grid-template-columns:minmax(0,1fr);gap:22px;padding:18px 16px 56px}
+ .office-nav{position:static;margin:0 -16px;border-bottom:1px solid #c3ab85}
+ .office-nav p{display:none}
+ .office-nav div{display:flex;gap:2px;overflow-x:auto;padding:0 10px 8px;scrollbar-width:none}
+ .office .record{padding:20px 18px 22px}
+}
+.office .tabs{display:flex;gap:5px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+.office .tabs button{flex:none;min-height:46px;padding:8px 18px;border:1px solid #c3ab85;border-bottom:0;border-radius:9px 9px 0 0;background:#e9dcc0;color:#493020;font:700 15px 'Courier Prime','Courier New',monospace;cursor:pointer}
+.office .tabs button[aria-pressed=true]{position:relative;margin-bottom:-1px;background:#fcfaf5;color:#7b0323}
+.office .tabs button:focus-visible{outline-offset:-4px}
+.office .record.filed{border-color:#c3ab85}
+.office .portrait-row{display:flex;flex-wrap:wrap;gap:24px 48px}.office .portrait-row>.fields{flex:1 1 300px}
+/* On phones each user becomes a stacked record, so nothing hides off to the side. */
+@media(max-width:640px){
+ .office :is(table,caption,tbody,tr){display:block}
+ .office thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .office tr{padding:16px 0 8px;border-top:1px solid var(--rule)}
+ .office td{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:5px 0;border:0;overflow-wrap:anywhere}
+ .office td[data-label]::before{content:attr(data-label);color:#5c4d41}
+}

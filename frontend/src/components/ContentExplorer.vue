@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { stagger } from 'animejs'
 import { supabase } from '@/lib/supabase'
 import { requireUser } from '@/services/supabase-api'
+import { usePaperMotion } from '@/composables/usePaperMotion'
 import SavedPlacesMap from '@/components/SavedPlacesMap.vue'
 
 type Kind = 'Journal' | 'Trip' | 'Memory'
@@ -10,7 +12,12 @@ type Entry = { id:string; title:string; date:string; type:Kind; to:string; locat
 const props=defineProps<{mode:'timeline'|'search'|'anniversary'|'map'}>()
 const route=useRoute()
 const entries=ref<Entry[]>([]),query=ref(''),kind=ref('All'),loading=ref(true),error=ref(''),selected=ref<string|null>(null)
-const copy={timeline:{eyebrow:'THE YEARS YOU HAVE LIVED',title:'A life in little moments.',description:'Every note, place, and journey—gathered along the way.'},search:{eyebrow:'YOUR PERSONAL ARCHIVE',title:'Find the feeling again.',description:'Search the words, places, and days you have kept.'},anniversary:{eyebrow:'A NOTE FROM THE PAST',title:'On this day.',description:'Small windows back into days that still matter.'},map:{eyebrow:'PLACES YOU HAVE KEPT',title:'The world, in your footsteps.',description:'A map of the places woven into your memories.'}} as const
+const copy={
+ timeline:{title:'A life in little moments.',description:'Every note, place, and journey, gathered along the way.'},
+ search:{title:'Find the feeling again.',description:'Search the words, places, and days you have kept.'},
+ anniversary:{title:'On this day.',description:'Small windows back into days that still matter.'},
+ map:{title:'The world, in your footsteps.',description:'A map of the places woven into your memories.'}
+} as const
 const title=computed(()=>copy[props.mode])
 const kinds=computed(()=>['All',...new Set(entries.value.map(e=>e.type))])
 const results=computed(()=>entries.value.filter(e=>{
@@ -25,10 +32,12 @@ const results=computed(()=>entries.value.filter(e=>{
   return matchesKind&&matchesQuery
 }))
 const years=computed(()=>[...new Set(results.value.map(e=>e.year))])
+const count=(type:string)=>type==='All'?entries.value.length:entries.value.filter(e=>e.type===type).length
 const featured=computed(()=>results.value[0]??null)
 const selectedEntry=computed(()=>results.value.find(e=>e.id===selected.value)??null)
 function dateLabel(value:string){return new Date(`${value}T12:00:00`).toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})}
-function groupLabel(year:number){return `${year}`}
+const stamp=(value:string)=>new Date(`${value}T12:00:00`).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}).toUpperCase()
+const today=new Date()
 function kindLabel(type:Kind){return type==='Journal'?'A page from your journal':type==='Trip'?'A journey you planned':'A memory you saved'}
 async function load(){loading.value=true;error.value='';entries.value=[]
  try{
@@ -50,41 +59,176 @@ async function load(){loading.value=true;error.value='';entries.value=[]
   entries.value.sort((a,b)=>b.date.localeCompare(a.date))
  }catch(e){error.value=(e as Error).message||'Your archive could not be loaded.'}finally{loading.value=false}
 }
-onMounted(()=>void load())
+const page=ref<HTMLElement>(),play=usePaperMotion()
+const all=(selector:string)=>()=>[...page.value?.querySelectorAll(selector)??[]].slice(0,9)
+function settle(){
+ if(props.mode==='anniversary')void play(all('.then-page'),{opacity:[0,1],y:[18,0],rotate:[2,.4],duration:420})
+ else if(props.mode==='search')void play(all('.cards>li'),{opacity:[0,1],y:[10,0],delay:stagger(35),duration:260})
+ else if(props.mode==='timeline')void play(all('.year li'),{opacity:[0,1],x:[-10,0],delay:stagger(45),duration:300})
+}
+watch(kind,settle)
+onMounted(async()=>{
+ // Today's leaf swings down from its binding while the archive loads.
+ if(props.mode==='anniversary')void play(all('.leaf'),{opacity:[0,1],rotateX:[-70,0],rotate:[0,-2],duration:480})
+ await load();settle()
+})
 </script>
 <template>
- <main class="archive-page" :class="`archive-${mode}`">
-  <section class="archive-hero"><div class="archive-wrap"><p class="archive-eyebrow">{{title.eyebrow}}</p><h1>{{title.title}}</h1><p class="archive-intro">{{title.description}}</p>
-   <div class="archive-toolbar" v-if="mode==='search'||mode==='timeline'||mode==='map'"><label class="archive-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input v-model="query" type="search" :placeholder="mode==='map'?'Find a saved place…':'Search your archive…'" :aria-label="mode==='map'?'Search saved places':'Search entries, places and notes'" /></label><RouterLink v-if="mode==='search'" class="archive-write" :to="{name:'journal.create'}">Write a page <span aria-hidden="true">↗</span></RouterLink></div>
-  </div></section>
-  <section class="archive-wrap archive-body">
-   <div v-if="loading" class="archive-loading" role="status"><span></span><p>Gathering your pages…</p></div>
-   <div v-else-if="error" class="archive-empty"><span class="empty-mark">↺</span><h2>Your archive is just out of reach.</h2><p>{{error}}</p><button class="archive-button" @click="load">Try again</button></div>
-   <template v-else-if="mode==='map'">
-    <div class="archive-countline"><span><strong>{{results.length}}</strong> places remembered</span><span v-if="results.length">Select a note to see where that moment lives.</span></div>
-    <SavedPlacesMap :places="results" :selected-id="selected" @select="selected=$event" />
-    <article v-if="selectedEntry" class="map-selected"><div><span class="archive-chip">{{selectedEntry.type}}</span><time>{{dateLabel(selectedEntry.date)}}</time></div><div><h2>{{selectedEntry.title}}</h2><p v-if="selectedEntry.location">{{selectedEntry.location}}</p></div><RouterLink :to="selectedEntry.to" aria-label="Open memory">Open memory <span aria-hidden="true">↗</span></RouterLink></article>
-    <div v-else-if="!results.length" class="archive-empty map-empty"><span class="empty-mark">✳</span><h2>Your map is waiting for its first pin.</h2><p>Add a place while writing a journal page, planning a trip, or saving a memory. Notes without saved coordinates stay off the map.</p><RouterLink class="archive-button" :to="{name:'journal.create'}">Write about a place</RouterLink></div>
-   </template>
-   <template v-else-if="mode==='anniversary'">
-    <div class="anniversary-date"><span>THE CALENDAR TURNED</span><strong>{{new Date().toLocaleDateString('en-PH',{month:'long',day:'numeric'})}}</strong><i></i></div>
-    <article v-if="featured" class="anniversary-feature"><div class="feature-copy"><p class="archive-eyebrow">{{kindLabel(featured.type)}} · {{featured.year}}</p><h2>{{featured.title}}</h2><time>{{dateLabel(featured.date)}}</time><p class="feature-excerpt">{{featured.excerpt||'You left this day a place in your story.'}}</p><p v-if="featured.location" class="feature-location">⌖ {{featured.location}}</p><RouterLink class="archive-button" :to="featured.to">Return to this day <span aria-hidden="true">↗</span></RouterLink></div><span class="feature-number" aria-hidden="true">{{featured.emoji||'✳'}}</span></article>
-    <div v-if="results.length>1" class="anniversary-more"><h2>And in the years around it</h2><article v-for="entry in results.slice(1)" :key="entry.id" class="anniversary-row"><time>{{entry.year}}</time><span class="archive-chip">{{entry.type}}</span><div><h3>{{entry.title}}</h3><p>{{entry.excerpt||entry.location||'A day you chose to remember.'}}</p></div><RouterLink :to="entry.to" :aria-label="`Open ${entry.title}`">↗</RouterLink></article></div>
-    <div v-else-if="!featured" class="archive-empty"><span class="empty-mark">☼</span><h2>No note from this date yet.</h2><p>Every good story starts somewhere. Leave a page for your future self to find.</p><RouterLink class="archive-button" :to="{name:'journal.create'}">Write today's page</RouterLink></div>
-   </template>
-   <template v-else-if="mode==='timeline'">
-    <div class="archive-countline"><span><strong>{{results.length}}</strong> moments across <strong>{{years.length}}</strong> {{years.length===1?'year':'years'}}</span><div class="kind-filters" aria-label="Filter timeline"><button v-for="option in kinds" :key="option" :aria-pressed="kind===option" @click="kind=option">{{option}}</button></div></div>
-    <div v-if="results.length" class="timeline"><section v-for="year in years" :key="year" class="timeline-year"><h2>{{groupLabel(year)}}</h2><div class="timeline-list"><article v-for="entry in results.filter(row=>row.year===year)" :key="entry.id" class="timeline-entry"><time>{{new Date(`${entry.date}T12:00:00`).toLocaleDateString('en-PH',{month:'short',day:'numeric'})}}</time><span class="timeline-dot" aria-hidden="true"></span><div class="timeline-card"><div><span class="archive-chip">{{entry.type}}</span><span v-if="entry.location" class="timeline-place">⌖ {{entry.location}}</span></div><h3><span v-if="entry.emoji" aria-hidden="true">{{entry.emoji}} </span>{{entry.title}}</h3><p>{{entry.excerpt||'A page you chose to keep.'}}</p><RouterLink :to="entry.to">Return to this moment <span aria-hidden="true">↗</span></RouterLink></div></article></div></section></div>
-    <div v-else class="archive-empty"><span class="empty-mark">⌁</span><h2>A good story can start today.</h2><p>Your timeline will grow as you save journal pages, trips, and memories.</p><RouterLink class="archive-button" :to="{name:'journal.create'}">Write your first page</RouterLink></div>
-   </template>
-   <template v-else>
-    <div class="archive-countline"><span><strong>{{results.length}}</strong> {{results.length===1?'result':'results'}}</span><div class="kind-filters" aria-label="Filter search results"><button v-for="option in kinds" :key="option" :aria-pressed="kind===option" @click="kind=option">{{option}}</button></div></div>
-    <div v-if="results.length" class="search-results"><article v-for="entry in results" :key="entry.id" class="search-result"><time>{{dateLabel(entry.date)}}</time><div><div class="result-meta"><span class="archive-chip">{{entry.type}}</span><span v-if="entry.location">⌖ {{entry.location}}</span></div><h2><RouterLink :to="entry.to">{{entry.title}}</RouterLink></h2><p>{{entry.excerpt||'A day kept in your archive.'}}</p></div><RouterLink class="result-arrow" :to="entry.to" :aria-label="`Open ${entry.title}`">↗</RouterLink></article></div>
-    <div v-else class="archive-empty"><span class="empty-mark">⌕</span><h2>{{query?'Nothing in the archive matches that search.':'Start with a word, a place, or a feeling.'}}</h2><p>{{query?'Try another title or location, or clear the search.':'Your pages will be easy to find here whenever you need them.'}}</p><button v-if="query" class="archive-button" @click="query='';kind='All'">Clear search</button><RouterLink v-else class="archive-button" :to="{name:'journal.create'}">Write a page</RouterLink></div>
-   </template>
-  </section>
- </main>
+ <div ref="page" class="archive" :class="`by-${mode}`">
+  <header class="archive-head">
+   <!-- The leaf torn from today's calendar. -->
+   <div v-if="mode==='anniversary'" class="leaf" aria-hidden="true"><i></i><span>{{today.toLocaleDateString('en-GB',{month:'long'})}}</span><b>{{today.getDate()}}</b></div>
+   <div>
+    <h1>{{title.title}}</h1><p>{{title.description}}</p>
+    <p v-if="mode==='anniversary'" class="sr-only">Today is {{today.toLocaleDateString('en-PH',{month:'long',day:'numeric'})}}.</p>
+    <div v-if="mode!=='anniversary'" class="find">
+     <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 5 5"/></svg><input v-model="query" type="search" :placeholder="mode==='map'?'Find a saved place…':'Search your archive…'" :aria-label="mode==='map'?'Search saved places':'Search entries, places and notes'" /></label>
+     <RouterLink v-if="mode==='search'" class="quiet-link" :to="{name:'journal.create'}">Write a page</RouterLink>
+    </div>
+   </div>
+  </header>
+
+  <p v-if="loading" class="gathering" role="status">Gathering your pages…</p>
+  <div v-else-if="error" class="blank" role="alert"><h2>Your archive is just out of reach.</h2><p>{{error}}</p><button class="pen" @click="load">Try again</button></div>
+
+  <template v-else-if="mode==='map'">
+   <p class="tally"><strong>{{results.length}}</strong> {{results.length===1?'place':'places'}} remembered.<template v-if="results.length"> Select a note to see where that moment lives.</template></p>
+   <SavedPlacesMap :places="results" :selected-id="selected" @select="selected=$event" />
+   <article v-if="selectedEntry" class="card picked"><p class="card-line"><time>{{dateLabel(selectedEntry.date)}}</time><span>{{selectedEntry.type}}</span></p><h2><RouterLink :to="selectedEntry.to">{{selectedEntry.title}}</RouterLink></h2><p v-if="selectedEntry.location">{{selectedEntry.location}}</p><RouterLink class="quiet-link" :to="selectedEntry.to">Open memory</RouterLink></article>
+   <div v-else-if="!results.length" class="blank"><h2>Your map is waiting for its first pin.</h2><p>Add a place while writing a journal page, planning a trip, or saving a memory. Notes without saved coordinates stay off the map.</p><RouterLink class="pen" :to="{name:'journal.create'}">Write about a place</RouterLink></div>
+  </template>
+
+  <template v-else-if="mode==='anniversary'">
+   <article v-if="featured" class="then">
+    <p class="then-year" aria-hidden="true">{{featured.year}}</p>
+    <div class="then-page">
+     <p class="card-line"><time :datetime="featured.date">{{dateLabel(featured.date)}}</time><span>{{kindLabel(featured.type)}}</span></p>
+     <h2>{{featured.title}}<span v-if="featured.emoji" aria-hidden="true"> {{featured.emoji}}</span></h2>
+     <p class="then-text">{{featured.excerpt||'You left this day a place in your story.'}}</p>
+     <p v-if="featured.location" class="place">{{featured.location}}</p>
+     <RouterLink class="pen" :to="featured.to">Return to this day</RouterLink>
+    </div>
+   </article>
+   <section v-if="results.length>1" class="others"><h2>And in the years around it</h2>
+    <ol><li v-for="entry in results.slice(1)" :key="entry.id"><RouterLink :to="entry.to" :aria-label="`Open ${entry.title}`"><b>{{entry.year}}</b><span><strong>{{entry.title}}</strong><small>{{entry.excerpt||entry.location||'A day you chose to remember.'}}</small></span><em>{{entry.type}}</em></RouterLink></li></ol>
+   </section>
+   <div v-else-if="!featured" class="blank"><h2>No note from this date yet.</h2><p>Every good story starts somewhere. Leave a page for your future self to find.</p><RouterLink class="pen" :to="{name:'journal.create'}">Write today’s page</RouterLink></div>
+  </template>
+
+  <template v-else>
+   <!-- File dividers: each kind of page has its own tab. -->
+   <div class="dividers" role="group" :aria-label="mode==='search'?'Filter search results':'Filter timeline'"><button v-for="option in kinds" :key="option" :aria-pressed="kind===option" @click="kind=option">{{option}}<small>{{count(option)}}</small></button></div>
+   <div class="drawer">
+    <p v-if="results.length" class="tally" role="status"><template v-if="mode==='search'"><strong>{{results.length}}</strong> {{results.length===1?'card':'cards'}} found</template><template v-else><strong>{{results.length}}</strong> {{results.length===1?'moment':'moments'}} across <strong>{{years.length}}</strong> {{years.length===1?'year':'years'}}</template></p>
+    <div v-if="!results.length" class="blank">
+     <template v-if="query"><h2>Nothing in the archive matches that search.</h2><p>Try another title or location, or clear the search.</p><button class="pen" @click="query='';kind='All'">Clear search</button></template>
+     <template v-else-if="mode==='search'"><h2>Start with a word, a place, or a feeling.</h2><p>Your pages will be easy to find here whenever you need them.</p><RouterLink class="pen" :to="{name:'journal.create'}">Write a page</RouterLink></template>
+     <template v-else><h2>A good story can start today.</h2><p>Your timeline will grow as you save journal pages, trips, and memories.</p><RouterLink class="pen" :to="{name:'journal.create'}">Write your first page</RouterLink></template>
+    </div>
+    <ul v-else-if="mode==='search'" class="cards">
+     <li v-for="entry in results" :key="entry.id" class="card"><p class="card-line"><time :datetime="entry.date">{{dateLabel(entry.date)}}</time><span>{{entry.type}}</span></p><h2><RouterLink :to="entry.to">{{entry.title}}</RouterLink></h2><p v-if="entry.location" class="place">{{entry.location}}</p><p class="excerpt">{{entry.excerpt||'A day kept in your archive.'}}</p></li>
+    </ul>
+    <section v-for="year in years" v-else :key="year" class="year">
+     <h2>{{year}}</h2>
+     <ol><li v-for="entry in results.filter(row=>row.year===year)" :key="entry.id"><RouterLink :to="entry.to"><time :datetime="entry.date">{{stamp(entry.date)}}</time><span class="moment"><strong>{{entry.title}}<span v-if="entry.emoji" aria-hidden="true"> {{entry.emoji}}</span></strong><small>{{entry.type}}<template v-if="entry.location">, {{entry.location}}</template></small><span class="excerpt">{{entry.excerpt||'A page you chose to keep.'}}</span></span></RouterLink></li></ol>
+    </section>
+   </div>
+  </template>
+ </div>
 </template>
 <style scoped>
-.archive-page{--wine:#74283c;--wine-dark:#57202f;--ink:#34291f;--muted:#807566;--paper:#fbf7ef;--line:#e7ddcc;--olive:#73806a;min-height:75vh;color:var(--ink);padding-bottom:80px}.archive-wrap{width:min(100% - 40px,980px);margin:0 auto}.archive-hero{background:linear-gradient(110deg,#fffaf2 2%,#f4eddf 100%);border-bottom:1px solid var(--line);position:relative;overflow:hidden}.archive-hero:after{content:'✳';position:absolute;right:max(4vw,calc((100vw - 1160px)/2));top:-69px;font-size:290px;line-height:1;color:#74283c08;pointer-events:none}.archive-hero>.archive-wrap{position:relative;z-index:1;padding:61px 0 42px}.archive-eyebrow,.archive-search,.archive-chip,.anniversary-date span{font-size:10px;letter-spacing:.17em;text-transform:uppercase}.archive-eyebrow{color:var(--wine);font-weight:700;margin:0 0 14px}.archive-hero h1{font:clamp(36px,7vw,57px)/1.06 Georgia,'Times New Roman',serif;letter-spacing:-.04em;margin:0;max-width:700px}.archive-intro{color:#756857;font:16px/1.7 Georgia,serif;margin:13px 0 0;max-width:540px}.archive-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;max-width:720px}.archive-search{display:flex;align-items:center;gap:10px;min-height:48px;width:min(100%,500px);padding:0 15px;border:1px solid #d9cebd;background:#fffdf9;border-radius:5px;letter-spacing:normal;text-transform:none}.archive-search:focus-within{outline:2px solid #74283c36;border-color:var(--wine)}.archive-search svg{height:18px;width:18px;fill:none;stroke:#95866f;stroke-width:1.7;flex-shrink:0}.archive-search input{width:100%;border:0!important;outline:0!important;background:none;color:var(--ink);font:15px Georgia,serif}.archive-search input::placeholder{color:#a69a87}.archive-write{color:var(--wine);font-weight:650;font-size:13px;white-space:nowrap}.archive-body{padding-top:30px}.archive-countline{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--muted);font-size:13px;margin-bottom:23px}.archive-countline>span strong{color:var(--ink);font:20px Georgia,serif}.kind-filters{display:flex;gap:7px;flex-wrap:wrap}.kind-filters button,.archive-button{display:inline-flex;justify-content:center;align-items:center;gap:9px;min-height:42px;padding:0 15px;border:1px solid #d9cebd;background:#fffdf9;color:#614b40;border-radius:3px;font-size:12px;transition:background .16s,color .16s}.kind-filters button[aria-pressed=true],.archive-button{background:var(--wine);border-color:var(--wine);color:white}.archive-button:hover{background:var(--wine-dark);color:white}.archive-empty{margin:25px auto 0;max-width:550px;padding:65px 24px;text-align:center;background:linear-gradient(145deg,#fffdf9,#f5edde);border:1px solid var(--line);border-radius:6px}.empty-mark{display:grid;place-items:center;margin:0 auto 20px;width:54px;height:54px;border-radius:50%;border:1px solid #bca88a;color:var(--wine);font:28px Georgia,serif}.archive-empty h2{font:27px/1.2 Georgia,serif;margin:0 0 10px}.archive-empty p{color:var(--muted);font:15px/1.7 Georgia,serif;margin:0 auto 22px;max-width:395px}.archive-loading{text-align:center;padding:95px 10px;color:var(--muted);font:16px Georgia,serif}.archive-loading span{display:block;width:34px;height:34px;border:2px solid var(--line);border-top-color:var(--wine);border-radius:50%;margin:auto;animation:archive-spin .8s linear infinite}@keyframes archive-spin{to{transform:rotate(360deg)}}.search-results{border-top:1px solid var(--line)}.search-result{display:grid;grid-template-columns:124px minmax(0,1fr) 36px;gap:18px;align-items:start;padding:22px 10px;border-bottom:1px solid var(--line)}.search-result>time{font-size:12px;color:#827662;padding-top:5px}.result-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:#897a64}.archive-chip{display:inline-flex;align-items:center;padding:5px 8px;background:#eee8d9;color:#75634d;border-radius:2px;letter-spacing:.1em;font-size:9px;font-weight:700}.search-result h2{font:23px Georgia,serif;margin:7px 0}.search-result h2 a:hover,.timeline-card a:hover,.anniversary-row>a:hover{color:var(--wine);text-decoration:underline}.search-result p{color:var(--muted);font:14px/1.6 Georgia,serif;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.result-arrow{display:grid;place-items:center;width:36px;height:36px;color:var(--wine);border:1px solid var(--line);border-radius:50%}.timeline-year{display:grid;grid-template-columns:120px 1fr;gap:25px;padding-bottom:30px}.timeline-year>h2{font:34px Georgia,serif;color:var(--wine);margin:7px 0}.timeline-list{border-left:1px solid #c8b89e}.timeline-entry{position:relative;display:grid;grid-template-columns:64px 1fr;gap:18px;padding:0 0 20px 20px}.timeline-entry>time{text-align:right;color:#847763;font-size:12px;padding-top:8px}.timeline-dot{position:absolute;left:-6px;top:11px;width:11px;height:11px;border-radius:50%;background:#fbf7ef;border:2px solid var(--wine)}.timeline-card{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:17px 19px}.timeline-card>div{display:flex;align-items:center;gap:11px;flex-wrap:wrap}.timeline-place{font-size:11px;color:var(--muted)}.timeline-card h3{font:21px Georgia,serif;margin:11px 0 5px}.timeline-card>p{font:13px/1.6 Georgia,serif;color:var(--muted);margin:0 0 13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.timeline-card>a{font-size:11px;font-weight:650;color:var(--wine)}.anniversary-date{display:flex;align-items:center;gap:17px;color:#806e57;margin:5px 0 22px}.anniversary-date span{white-space:nowrap}.anniversary-date strong{font:italic 19px Georgia,serif;color:var(--wine);white-space:nowrap}.anniversary-date i{height:1px;background:var(--line);width:100%}.anniversary-feature{display:grid;grid-template-columns:1fr 130px;gap:24px;align-items:center;padding:clamp(24px,5vw,48px);background:#eee7d8;border:1px solid #dfd2be;border-radius:5px;position:relative;overflow:hidden}.feature-copy{position:relative;z-index:1}.feature-copy .archive-eyebrow{font-size:9px}.anniversary-feature h2{font:clamp(30px,5vw,47px)/1.1 Georgia,serif;margin:5px 0 10px;max-width:580px}.anniversary-feature time{color:var(--muted);font-size:12px}.feature-excerpt{font:16px/1.75 Georgia,serif;color:#695c4d;max-width:550px;margin:20px 0 6px}.feature-location{color:var(--olive);font-size:12px;margin:6px 0 23px}.anniversary-feature .archive-button{text-decoration:none}.feature-number{display:grid;place-items:center;width:118px;height:118px;border:1px solid #ad997b;border-radius:50%;font:48px Georgia,serif;color:var(--wine);background:#f7f1e5}.anniversary-more{margin:37px 0 0}.anniversary-more>h2{font:24px Georgia,serif;margin:0 0 14px}.anniversary-row{display:grid;grid-template-columns:68px auto minmax(0,1fr) 40px;gap:13px;align-items:center;padding:16px 6px;border-top:1px solid var(--line)}.anniversary-row>time{font:24px Georgia,serif;color:var(--wine)}.anniversary-row h3{font:18px Georgia,serif;margin:0 0 4px}.anniversary-row p{font-size:12px;color:var(--muted);margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.anniversary-row>a{color:var(--wine);font-size:20px}.map-selected{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 15px;align-items:center;border-top:1px solid var(--line);padding:16px 4px;margin-top:15px}.map-selected>div:first-child{grid-column:1/-1;display:flex;align-items:center;gap:11px}.map-selected time{font-size:11px;color:var(--muted)}.map-selected h2{font:21px Georgia,serif;margin:0 0 4px}.map-selected p{margin:0;font-size:12px;color:var(--muted)}.map-selected>a{color:var(--wine);font-size:12px;font-weight:650}.map-empty{margin-top:28px}@media(max-width:650px){.archive-wrap{width:min(100% - 30px,980px)}.archive-hero>.archive-wrap{padding:40px 0 30px}.archive-hero h1{font-size:39px}.archive-toolbar{align-items:stretch;flex-direction:column}.archive-countline{align-items:flex-start;flex-direction:column}.timeline-year{grid-template-columns:62px 1fr;gap:13px}.timeline-year>h2{font-size:24px}.timeline-entry{grid-template-columns:46px 1fr;gap:11px;padding-left:15px}.timeline-card{padding:14px}.timeline-card h3{font-size:18px}.search-result{grid-template-columns:1fr 34px;gap:5px}.search-result>time{grid-column:1/-1}.search-result>div:nth-child(2){grid-column:1;grid-row:2}.result-arrow{grid-column:2;grid-row:2}.anniversary-feature{grid-template-columns:1fr;gap:18px}.feature-number{position:absolute;right:16px;top:16px;width:48px;height:48px;font-size:23px;opacity:.6}.anniversary-feature h2{padding-right:30px}.anniversary-row{grid-template-columns:48px auto minmax(0,1fr) 30px;gap:7px}.anniversary-row .archive-chip{grid-column:2}.anniversary-row>div{grid-column:3;grid-row:1}.anniversary-row>a{grid-column:4;grid-row:1}.anniversary-row p{max-width:150px}}
+.archive{max-width:1120px;margin:auto;padding:42px 32px 80px;color:#3d322b}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.archive-head{display:flex;align-items:center;gap:40px;margin-bottom:34px}
+.archive-head>div:last-child{flex:1;min-width:0}
+.archive-head h1{margin:0 0 8px;font:400 clamp(38px,5vw,58px)/1.05 'IM Fell English',Georgia,serif;color:#1f2a44;text-wrap:balance}
+.archive-head p{margin:0;font:italic 20px/1.45 'Crimson Text',Georgia,serif;color:#493020}
+.find{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
+.find label{display:flex;align-items:center;gap:12px;flex:1 1 280px;max-width:620px;border-bottom:2px solid #493020;color:#493020}
+.find label:focus-within{outline:2px solid #2f4b7c;outline-offset:4px}
+.find svg{width:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.find input{width:100%;min-height:52px;border:0;outline:0;background:transparent;color:#1f2a44;font:20px 'Courier Prime','Courier New',monospace}
+.find input::placeholder{color:#71583e;opacity:1}
+.quiet-link{display:inline-flex;align-items:center;min-height:44px;font:600 17px 'Crimson Text',Georgia,serif;color:#7b0323;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.pen{display:inline-flex;align-items:center;min-height:46px;padding:9px 20px;border-radius:2px;background:#1f2a44;color:#fdfaf5;font:600 17px 'Crimson Text',Georgia,serif;box-shadow:3px 3px 0 #c99a2e;cursor:pointer}
+.pen:hover{background:#2f4b7c}
+.archive :is(a,button):focus-visible{outline:2px solid #2f4b7c;outline-offset:3px}
+.gathering,.tally{font:italic 18px/1.5 'Crimson Text',Georgia,serif;color:#71583e}
+.gathering{padding:60px 0;text-align:center}
+.tally{margin:0 0 20px}.tally strong{font-weight:600;color:#3d322b}
+
+.dividers{display:flex;gap:5px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+.dividers button{flex:none;min-height:46px;padding:8px 20px;border:1px solid #c3ab85;border-bottom:0;border-radius:9px 9px 0 0;background:#e9dcc0;color:#493020;font:700 15px 'Courier Prime','Courier New',monospace;cursor:pointer}
+.dividers button:hover{background:#f3e7c9}
+.dividers button[aria-pressed=true]{position:relative;z-index:1;margin-bottom:-1px;padding-bottom:9px;background:#fcfaf5;color:#7b0323}
+.dividers button:focus-visible{outline-offset:-4px}
+.dividers small{margin-left:9px;font-size:13px;font-weight:400}
+.drawer{padding:26px 28px 34px;border:1px solid #c3ab85;background:#fcfaf5}
+
+/* Library index cards. */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:20px;list-style:none;margin:0;padding:0}
+.card{position:relative;padding:0 18px 18px;color:#1f2a44;color-scheme:light;background:#fffdf3;border:1px solid #d7c7b3;box-shadow:0 8px 14px -12px #2b1f1788}
+.card:has(h2 a:hover){border-color:#7b0323}
+.card-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin:0;font:14px/1.4 'Courier Prime','Courier New',monospace;color:#54493f}
+.card .card-line{margin:0 -18px 14px;padding:12px 18px 9px;border-bottom:2px solid #c75050aa}
+.card h2{margin:0 0 4px;font:400 24px/1.2 'IM Fell English',Georgia,serif;overflow-wrap:anywhere}
+.cards h2 a::after{content:'';position:absolute;inset:0}
+.card a:hover{color:#7b0323}
+.card p:not(.card-line){margin:0}
+.place{font:italic 16px/1.4 'Crimson Text',Georgia,serif;color:#54493f}
+.excerpt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font:17px/1.5 'Crimson Text',Georgia,serif}
+.card .excerpt{margin-top:8px!important}
+.picked{max-width:520px;margin-top:20px;padding-bottom:6px}
+
+/* Timeline: a red thread with each moment tied to it. */
+.year{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px}
+.year>h2{position:sticky;top:20px;align-self:start;margin:4px 0;font:400 58px/1 'IM Fell English',Georgia,serif;font-variant-numeric:lining-nums;color:#7b0323}
+.year ol{list-style:none;margin:0;padding:0 0 22px 26px;background:linear-gradient(#a8323f,#a8323f) 0 0/2px 100% no-repeat}
+.year li{position:relative}
+.year li::before{content:'';position:absolute;left:-32px;top:30px;width:14px;height:14px;border:2px solid #a8323f;border-radius:50%;background:#fcfaf5}
+.year li a{display:grid;grid-template-columns:78px minmax(0,1fr);gap:18px;padding:18px 0;border-bottom:1px solid #d7c7b3}
+.year time{align-self:start;justify-self:start;margin-top:4px;padding:5px 7px 3px;border:2px solid #4b4f8f;border-radius:3px;font:700 13px/1.2 'Courier Prime','Courier New',monospace;color:#4b4f8f;transform:rotate(-3deg);white-space:nowrap}
+.moment{display:grid;gap:2px}
+.moment strong{font:400 24px/1.25 'IM Fell English',Georgia,serif;color:#1f2a44;overflow-wrap:anywhere}
+.year a:hover strong,.others a:hover strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.moment small{font:italic 16px/1.4 'Crimson Text',Georgia,serif;color:#71583e}
+
+/* On this day. */
+.leaf{position:relative;display:grid;justify-items:center;width:150px;flex:none;padding-bottom:12px;background:#fffdf3;border:1px solid #d7c7b3;color:#1f2a44;color-scheme:light;transform-origin:top;transform:rotate(-2deg);box-shadow:3px 5px 0 -1px #efe2c6,3px 5px 0 0 #d7c7b3,6px 12px 20px -10px #2b1f1766}
+.leaf i{width:100%;height:16px;margin-bottom:8px;background:#7b0323}
+.leaf span{font:600 17px/1.2 'Crimson Text',Georgia,serif;color:#7b0323}
+.leaf b{font:400 88px/1 'IM Fell English',Georgia,serif;font-variant-numeric:lining-nums}
+.then{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr);gap:36px;align-items:start;padding-top:34px;border-top:3px double #c3ab85}
+.then-year{margin:0;font:400 clamp(70px,9vw,112px)/.9 'IM Fell English',Georgia,serif;font-variant-numeric:lining-nums;color:#7b0323}
+.then-page{padding:26px 32px 32px;color:#1f2a44;color-scheme:light;background:#fffdf3;border:1px solid #d7c7b3;box-shadow:0 12px 22px -18px #2b1f1799;transform:rotate(.4deg)}
+.then-page h2{margin:14px 0 8px;font:400 clamp(28px,3.4vw,40px)/1.15 'IM Fell English',Georgia,serif;overflow-wrap:anywhere}
+.then-text{margin:0 0 16px;font:20px/1.6 'Crimson Text',Georgia,serif;color:#493020;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.then-page .place{margin:0 0 18px}
+.others{margin-top:46px}
+.others h2{margin:0;padding-bottom:6px;border-bottom:1px solid #c3ab85;font:400 26px/1.2 'IM Fell English',Georgia,serif;color:#493020}
+.others ol{list-style:none;margin:0;padding:0}
+.others a{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:18px;align-items:baseline;padding:16px 0;border-bottom:1px solid #d7c7b3}
+.others b{font:400 30px/1 'IM Fell English',Georgia,serif;color:#7b0323}
+.others strong{display:block;font:400 22px/1.25 'IM Fell English',Georgia,serif;overflow-wrap:anywhere}
+.others small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:17px/1.4 'Crimson Text',Georgia,serif;color:#71583e}
+.others em{font:14px 'Courier Prime','Courier New',monospace;color:#71583e}
+
+.blank{max-width:520px;margin:auto;padding:36px 0;text-align:center}
+.by-anniversary .blank{max-width:none;padding-top:40px;border-top:3px double #c3ab85}
+.blank h2{margin:0 0 8px;font:400 30px/1.2 'IM Fell English',Georgia,serif;color:#493020;text-wrap:balance}
+.blank p{max-width:30em;margin:0 auto 22px;font:18px/1.55 'Crimson Text',Georgia,serif;color:#71583e}
+.by-map{padding:20px 0 0}.by-map .archive-head h1{font-size:34px}
+
+@media(max-width:700px){
+ .archive{padding:28px 16px 56px}.by-map{padding-inline:0}
+ .archive-head{gap:22px;align-items:flex-start;margin-bottom:26px}
+ .leaf{width:104px}.leaf b{font-size:60px}
+ .dividers{padding:0 6px}.dividers button{padding-inline:13px}.dividers small{margin-left:6px}
+ .drawer{padding:20px 16px 26px}
+ .year{grid-template-columns:minmax(0,1fr);gap:8px}.year>h2{position:static;font-size:44px}
+ .year ol{padding-left:20px}.year li::before{left:-26px}
+ .year li a{grid-template-columns:minmax(0,1fr);gap:8px}
+ .then{grid-template-columns:minmax(0,1fr);gap:14px;padding-top:22px}.then-page{padding:20px 20px 26px}
+ .others a{grid-template-columns:66px minmax(0,1fr);gap:4px 12px}.others em{grid-column:2}
+}
 </style>
