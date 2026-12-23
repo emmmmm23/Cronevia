@@ -6,6 +6,7 @@ defineProps<{
   label: string
   autocomplete: 'current-password' | 'new-password'
   minlength?: number
+  maxlength?: number
   describedby?: string
 }>()
 
@@ -24,6 +25,7 @@ const visible = ref(false)
         :type="visible ? 'text' : 'password'"
         :autocomplete="autocomplete"
         :minlength="minlength"
+        :maxlength="maxlength"
         :aria-describedby="describedby"
         autocapitalize="none"
         autocorrect="off"

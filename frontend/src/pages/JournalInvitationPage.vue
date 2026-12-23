@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {onMounted,ref} from 'vue'
 import {RouterLink,useRouter,useRoute} from 'vue-router'
+import BookShell from '@/components/auth/BookShell.vue'
 import {useAuthStore} from '@/stores/auth'
 import {finishInvitationExchange} from '@/services/invitation-boot'
 import {invitationRequest,type InviteContext} from '@/services/shared-journals'
@@ -12,24 +13,36 @@ async function accept(){if(!auth.isAuthenticated||!context.value?.invitation_id|
 onMounted(check)
 </script>
 <template>
- <main class="invitation-desk"><article class="invitation-paper">
-  <RouterLink :to="{name:'landing'}" class="brand">Cronevia</RouterLink>
-  <p class="eyebrow">A journal, shared with you</p><h1>An invitation to turn the pages.</h1>
-  <p v-if="busy" role="status">{{context?'Keeping your place…':'Checking your invitation…'}}</p>
-  <p v-if="error" role="alert">{{error}}</p><button v-if="error" :disabled="busy" @click="check">Try again</button>
-  <template v-if="context?.status==='pending'">
-   <h2 v-if="context.journal_title">{{context.journal_title}}</h2>
-   <p>You’re invited as an <strong>{{context.role==='editor'?'Editor':'Viewer'}}</strong>. {{context.role==='editor'?'You can read, add and edit shared entries. You cannot manage sharing or delete entries.':'You can read shared entries and their journal attachments.'}}</p>
-   <p class="scope">Private entries, unfinished drafts, archived entries, personal trackers, trips and account details stay with their owner. The link works for one person and expires after seven days.</p>
-   <template v-if="!auth.isAuthenticated"><p>Sign in to review and accept. Opening this link does not join the journal.</p><div class="actions"><RouterLink :to="invitationAuthDestination(false,context.invitation_id)">Sign in</RouterLink><RouterLink :to="invitationAuthDestination(true,context.invitation_id)">Create an account</RouterLink></div></template>
-   <template v-else><p>Accept using your current signed-in account. You can leave this journal later.</p><button class="accept" :disabled="busy" @click="accept">Accept invitation</button></template>
-  </template>
-  <p v-else-if="context&&context.status!=='member'" role="status">{{messages[context.status]||'This invitation cannot be accepted.'}}</p>
-  <RouterLink class="back" :to="auth.isAuthenticated?journalDestination():{name:'landing'}">← {{auth.isAuthenticated?'Back to my journals':'Back to Cronevia'}}</RouterLink>
- </article></main>
+ <BookShell>
+  <header><h1>An invitation to turn the pages.</h1></header>
+  <div class="book-stack">
+   <p v-if="busy" role="status">{{context?'Keeping your place…':'Checking your invitation…'}}</p>
+   <template v-if="error"><p role="alert">{{error}}</p><button class="book-submit" :disabled="busy" @click="check">Try again</button></template>
+   <template v-if="context?.status==='pending'">
+    <!-- The bookplate pasted inside the shared journal's cover. -->
+    <div class="bookplate">
+     <h2 v-if="context.journal_title">{{context.journal_title}}</h2>
+     <p>You’re invited as {{context.role==='editor'?'an':'a'}} <strong>{{context.role==='editor'?'Editor':'Viewer'}}</strong></p>
+    </div>
+    <p>{{context.role==='editor'?'You can read, add and edit shared entries. You cannot manage sharing or delete entries.':'You can read shared entries and their journal attachments.'}}</p>
+    <p class="scope">Private entries, unfinished drafts, archived entries, personal trackers, trips and account details stay with their owner. The link works for one person and expires after seven days.</p>
+    <template v-if="!auth.isAuthenticated">
+     <p>Sign in to review and accept. Opening this link does not join the journal.</p>
+     <RouterLink class="book-submit" :to="invitationAuthDestination(false,context.invitation_id)">Sign in</RouterLink>
+     <RouterLink class="second" :to="invitationAuthDestination(true,context.invitation_id)">Create an account</RouterLink>
+    </template>
+    <template v-else><p>Accept using your current signed-in account. You can leave this journal later.</p><button class="book-submit" :disabled="busy" @click="accept">Accept invitation</button></template>
+   </template>
+   <p v-else-if="context&&context.status!=='member'" role="status">{{messages[context.status]||'This invitation cannot be accepted.'}}</p>
+  </div>
+  <p class="book-switch"><RouterLink :to="auth.isAuthenticated?journalDestination():{name:'landing'}">{{auth.isAuthenticated?'Back to my journals':'Back to Cronevia'}}</RouterLink></p>
+ </BookShell>
 </template>
 <style scoped>
-.invitation-desk{min-height:100dvh;padding:28px 16px;background:var(--vintage-page,#e8d7be);color:var(--vintage-text,#49321f);display:grid;place-items:center}.invitation-paper{width:min(100%,640px);padding:clamp(24px,5vw,58px);border:1px solid var(--vintage-line,#c9ad88);background:var(--vintage-card,#fbf2df);box-shadow:0 14px 45px #49321f14}.brand{font:bold 28px Georgia,serif}.eyebrow{margin-top:40px;font-size:11px;letter-spacing:.15em;text-transform:uppercase}h1{font:clamp(30px,7vw,43px)/1.15 Georgia,serif;margin:16px 0 24px}h2{font:24px Georgia,serif}p{line-height:1.7;margin-bottom:18px}.scope{font-size:14px;padding:18px 0;border-block:1px solid var(--vintage-line,#c9ad88)}button,.actions a{min-height:48px;padding:12px 18px;border:1px solid currentColor;border-radius:5px;display:inline-flex;align-items:center;justify-content:center}.actions{display:flex;gap:12px;flex-wrap:wrap}.accept{background:#704624;color:#fff8e8;border:0}.back{display:flex;align-items:center;min-height:48px;margin-top:28px;font-size:14px}a:focus-visible,button:focus-visible{outline:2px solid #a6773f;outline-offset:4px}
+.bookplate{padding:22px 18px;text-align:center;color:#253b35;background:#f7eed8;border:1px solid #86344b;outline:1px solid #86344b;outline-offset:-6px;color-scheme:light;overflow-wrap:anywhere}
+.bookplate h2{margin:0 0 6px;font:400 27px/1.2 'IM Fell English',Georgia,serif}
+.bookplate p{font:italic 17px/1.4 'Crimson Text',Georgia,serif}
+.book-stack p{margin:0;overflow-wrap:anywhere}
+.scope{padding:14px 0;border-block:1px solid var(--line);font-size:14px;color:var(--muted)}
+.second{display:grid;place-items:center;min-height:44px}
 </style>
-
-<style scoped>.invitation-paper{overflow-wrap:anywhere;min-width:0}</style>

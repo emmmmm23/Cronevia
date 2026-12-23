@@ -30,6 +30,7 @@
 .book-leaf:before{content:'';position:absolute;top:0;right:8%;width:26px;height:42px;background:#a54250;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
 .account-form{width:100%;max-width:400px;min-width:0}
 .account-form h1{font:600 clamp(34px,3.5vw,46px)/1.08 'Crimson Text',Georgia,serif;letter-spacing:-.04em;margin:0}
+.account-form header h1:last-child{margin-bottom:24px}
 .account-form header p{margin:10px 0 25px;color:var(--muted);overflow-wrap:anywhere}
 .book-step{display:flex;align-items:center;gap:12px;font-size:11px;text-transform:uppercase;letter-spacing:.11em;font-weight:650;color:var(--accent);margin-bottom:12px}
 .book-step span{font-variant-numeric:tabular-nums;border-right:1px solid var(--line);padding-right:12px}
@@ -37,7 +38,7 @@
 .account-form form{gap:21px}
 .auth-field{gap:6px}
 .auth-field label{font-weight:600;font-size:14px}
-.auth-field input{
+.auth-field :is(input,select){
  width:100%;min-width:0;min-height:48px;border:1px solid color-mix(in srgb,var(--line),var(--type) 18%);
  background:color-mix(in srgb,var(--page),white 5%);border-radius:8px;
  color:var(--type);font:400 16px Inter,system-ui,sans-serif;padding:10px 13px
@@ -46,6 +47,7 @@
 .account-desk :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .book-cover .book-title:focus-visible{outline-color:#ffedac}
 .account-form a,.book-links button{color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.account-form a.book-submit{color:#fff;font-weight:650;text-decoration:none}
 .book-forgot{justify-self:end;font-size:14px;margin-top:-6px}
 .book-submit{background:#843048;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;border-radius:8px;font-size:15px;font-weight:650;cursor:pointer}
 .book-submit svg{width:20px}
@@ -53,13 +55,15 @@
 .account-form button:disabled{opacity:.65;cursor:default}
 .book-switch{text-align:center;border-top:1px solid var(--line);margin:24px 0 0;padding-top:20px;font-size:14px}
 .book-switch a{margin-left:4px}
-.book-note,#password-help{font-size:13px;color:var(--muted);line-height:1.5}
+.book-note,.book-help,#password-help{font-size:13px;color:var(--muted);line-height:1.5}
 .book-note{margin:16px 0;text-align:center}
-#password-help{margin-top:-11px}
+#password-help,.book-help{margin-top:-11px}
 .book-links{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
 .book-links button{min-height:44px}
-.account-form [role=alert],.account-form [role=status]{font-size:14px;color:var(--accent);border-left:3px solid;padding:6px 12px;margin:0}
-.auth-field #signup-code{font:600 22px/1.6 ui-monospace,monospace;letter-spacing:.22em;text-align:center}
+.account-form [role=alert],.account-form [role=status]{font-size:14px;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:8px;padding:10px 13px;margin:0}
+.account-form [role=status]:not(.book-note){color:var(--type);background:color-mix(in srgb,#2f6b5a 14%,transparent)}
+.account-form .book-stack{display:grid;gap:14px}
+.auth-field .code-input{font:600 22px/1.6 ui-monospace,monospace;letter-spacing:.22em;text-align:center}
 @media(max-width:960px){.book-leaf{padding:48px 8%}.book-cover{padding-inline:16px}.book-cover p{font-size:18px}}
 @media(max-width:760px){
  .account-desk{padding:0;place-items:start center;background:var(--page)}
